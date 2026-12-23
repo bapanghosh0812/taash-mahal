@@ -23,7 +23,6 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@preact/preset-vite": "^2.10.6",
     "@types/three": "^0.188.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.8"

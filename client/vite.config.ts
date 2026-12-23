@@ -1,5 +1,4 @@
 import { defineConfig, type Plugin } from 'vite';
-import preact from '@preact/preset-vite';
 import { readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -45,7 +44,8 @@ export default defineConfig(({ command, mode }) => {
       'import.meta.env.VITE_PREVIEW': JSON.stringify(offline ? '1' : ''),
       __TEXT_PACKS__: JSON.stringify(offline && command === 'build'),
     },
-    plugins: [preact(), portalSdk(platform), offline && textPacks()],
+    plugins: [portalSdk(platform), offline && textPacks()],
+    esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
     base: './',
     server: { fs: { allow: ['..'] } },
     build: {
