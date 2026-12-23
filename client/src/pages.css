@@ -1,0 +1,54 @@
+/* The boards of the lobby: painted like a station signboard, hung with a toran */
+.page { background: url(art/rosette.svg) right -150px bottom -150px / 460px no-repeat, url(art/rosette.svg) left -190px top 40% / 420px no-repeat, var(--neel2) radial-gradient(120% 90% at 50% 0, var(--neel) 0, transparent 70%); background-blend-mode: soft-light, soft-light, normal; }
+.page.fit { bottom: auto; max-height: calc(100% - 28px - var(--sat)); }
+.screen-head { background: linear-gradient(#a92a20, #84190f); border-bottom: 3px solid var(--brass); box-shadow: 0 1.5px 0 var(--ink), inset 0 2px 0 rgba(255, 214, 140, .35); margin-bottom: 42px; }
+.screen-head::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 32px; background: url(art/toran.svg) 50% 0 / 64px 32px repeat-x; pointer-events: none; filter: drop-shadow(0 4px 3px rgba(8, 12, 30, .55)); }
+.screen-head h2 { text-shadow: 0 2px 0 var(--ink); }
+.screen-head .back { background: linear-gradient(#5a321d, #3b1f12); transition: transform .16s; } .screen-head .back:active { transform: translateX(-3px); }
+/* missions are tickets: a painted stub with its picture, a torn edge, the task */
+.mission { position: relative; padding: 0 19px 0 0; gap: 0; border-radius: 14px; overflow: hidden; background: linear-gradient(#1b2f66, #132250); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1.5px rgba(231, 182, 84, .55), 0 7px 12px rgba(8, 10, 24, .35); }
+.mi-stub { align-self: stretch; display: grid; place-items: center; width: 104px; margin-right: 20px; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .05) 0 6px, transparent 6px 12px), linear-gradient(var(--st, #b4281f), var(--st2, #7a1710)); border-right: 3px dotted var(--ivory2); }
+.mission.t1 { --st: #1d7a4b; --st2: #0f4f2e; } .mission.t2 { --st: #7a3a92; --st2: #4c2160; }
+.mission .mi-txt { padding: 15px 0 16px; } .mission .mi-rew { padding-left: 18px; min-width: 96px; }
+.mission.done { background: linear-gradient(#1f6a44, #124a2d); }
+/* trophies you do not have yet: dull brass, so the shape still shows */
+.trophy .art { filter: brightness(.52) saturate(.35) contrast(1.1); } .trophy.got { background: radial-gradient(70% 50% at 50% 30%, rgba(239, 169, 31, .34), transparent 75%), rgba(10, 22, 56, .55); }
+.trophy, .stat, .pg-row, .lb-row, .panel { background-color: rgba(9, 18, 48, .72); }
+/* tournaments */
+.t-list { margin-top: 92px; row-gap: 78px; } .t-card { padding-top: 82px; border-radius: 22px 22px 18px 18px; } .t-cup { top: -62px; }
+.t-card::before { content: ''; position: absolute; inset: 7px; border-radius: 16px; border: 1.5px solid rgba(255, 220, 150, .28); pointer-events: none; }
+.t-facts > span .coins, .t-facts > span .countdown { display: inline-flex; align-items: center; justify-items: initial; padding: 0; background: none; font-size: 18px; } .t-facts > span b { font-size: 18px; }
+.name-edit { min-width: 0; } .name-edit input { width: 100%; }
+@media (max-width: 760px) {
+  .screen-head { margin-bottom: 38px; } .screen-head h2 { font-size: 21px; white-space: nowrap; } .page.fit { max-height: calc(100% - 8px - var(--sat)); }
+  .shop-grid { grid-template-columns: 1fr 1fr; gap: 12px; } .shop-item { min-height: 206px; padding-top: 24px; } .tabs { gap: 7px; } .tab { padding: 8px 12px 9px; font-size: 15.5px; } .tab-filter { margin: 0 auto; }
+  .mi-stub { width: 72px; margin-right: 13px; } .mi-stub .art { width: 50px !important; height: 50px !important; } .mission { padding-right: 12px; } .mission .mi-rew { padding-left: 10px; min-width: 78px; } .mi-txt b { font-size: 16.5px; }
+  .prof-head { gap: 14px; } .stats { grid-template-columns: repeat(3, 1fr); } .stat { padding: 8px 4px 9px; } .rank-ladder { gap: 7px; }
+}
+/* the table on a phone held upright */
+.tall .tally { border-width: 9px; border-image-width: 9px; top: calc(60px + var(--sat)); padding: 3px 9px 4px; gap: 14px; }
+.ty-pt small i { font-style: normal; } .tall .tally .ty-pt small { display: inline; font-size: 13px; } .tall .tally .ty-pt small i { display: none; } .tall .tally .ty-pt b { font-size: 21px; line-height: 1; } .tall .tally .ty-pips { margin-top: 3px; }
+.tall:has(.dock-panel) .emote-fab, .low:has(.dock-panel) .emote-fab { display: none; }
+.game-rummy.tall .me-plate .pl-tx { display: none; }
+.game-poker.tall .dock > .hand-tag, .game-teenpatti.tall .dock > .hand-tag, .game-poker.tall .hand-line, .game-teenpatti.tall .hand-line { transform: translateX(30px); }
+/* Rummy on a computer: the moves stand in a row over the front of the table, the hand's own tools to the right, and nobody's face is covered */
+.game-rummy.wide .dock:not(:has(.dock-panel)) { left: 14px; right: 14px; bottom: calc(var(--ht) + 10px); transform: none; max-width: none; width: auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 12px; }
+.game-rummy.wide .dock:not(:has(.dock-panel)) > .turn-hint { grid-column: 1; grid-row: 1; justify-self: end; margin-bottom: 6px; max-width: 250px; text-align: left; }
+.game-rummy.wide .dock:not(:has(.dock-panel)) > .redeal { grid-column: 3; grid-row: 1; justify-self: end; margin-bottom:  106px; }
+.game-rummy.wide .rummy-dock { display: contents; } .game-rummy.wide .rummy-dock .act-row { grid-column: 2; grid-row: 1; justify-content: center; } .game-rummy.wide .rummy-dock .hand-tools { grid-column: 3; grid-row: 1; justify-self: end; flex-wrap: wrap; justify-content: flex-end; max-width: 236px; }
+.game-poker .raise-panel .slide .pre.step { min-width: 0; width: 46px; padding: 0; }
+.lobby.tall .ticket .art { margin: -14px 0 2px; } .lobby.tall .ticket { padding: 8px 2px 8px; overflow: visible; }
+@media (max-width: 760px) {
+  .table-sheet.modal.wide { padding-left: 11px; padding-right: 11px; }
+  .tiers .tier { grid-template-columns: 96px minmax(0, 1fr) auto; column-gap: 10px; padding: 0 9px 0 0; } .tiers .t-sky { width: 96px; height: 100%; min-height: 86px; box-shadow: inset -1.5px 0 0 rgba(231, 182, 84, .8); }
+  .tiers .t-row, .tiers .t-win { flex-wrap: nowrap; white-space: nowrap; font-size: 14px; gap: 5px; } .tiers .t-go { width: 78px; font-size: 15px; padding-left: 6px; padding-right: 6px; } .tiers .locked .t-go { font-size: 13px; }
+}
+/* panels that open over the game carry the same red band and garland */
+.modal-title { background: linear-gradient(#a92a20, #84190f); border-bottom: 3px solid var(--brass); box-shadow: 0 1.5px 0 var(--ink), inset 0 2px 0 rgba(255, 214, 140, .35); margin-bottom: 40px; text-shadow: 0 2px 0 var(--ink); z-index: 3; }
+.modal-title::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 26px; background: url(art/toran.svg) 50% 0 / 52px 26px repeat-x; pointer-events: none; filter: drop-shadow(0 4px 3px rgba(8, 12, 30, .55)); }
+.modal-title .x { background: linear-gradient(#5a321d, #3b1f12); }
+/* Rummy on a phone: the piles stay in sight, so the hint hangs in the sky and the moves sit just above the hand */
+.game-rummy.tall .dock:not(:has(.dock-panel)) { left: 10px; right: 10px; transform: none; width: auto; max-width: none; }
+.game-rummy.tall .dock:not(:has(.dock-panel)) > .turn-hint { position: fixed; left: 0; right: 0; top: calc(70px + var(--sat)); margin: 0 auto; width: max-content; font-size: 15px; padding: 5px 15px 6px; }
+.game-rummy.tall .dock > .redeal { position: fixed; right: 10px; top: calc(110px + var(--sat)); font-size: 14.5px; padding: 6px 12px; }
+.game-rummy.tall .dock:has(.dock-panel) > .turn-hint, .game-rummy.tall .dock:has(.dock-panel) > .redeal { display: none; }

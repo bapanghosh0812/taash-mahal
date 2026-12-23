@@ -1,0 +1,31 @@
+{
+  "name": "taash-mahal-client",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "play": "vite --mode offline --open",
+    "build": "tsc --noEmit -p . && vite build",
+    "build:offline": "vite build --mode offline",
+    "build:poki": "vite build --mode poki",
+    "build:crazy": "vite build --mode crazy"
+  },
+  "dependencies": {
+    "@fontsource-variable/anek-latin": "^5.3.1",
+    "@fontsource/noto-serif-malayalam": "^5.3.1",
+    "@fontsource/rozha-one": "^5.3.1",
+    "@fontsource/tiro-bangla": "^5.3.1",
+    "@fontsource/tiro-devanagari-hindi": "^5.3.1",
+    "@preact/signals": "^2.12.0",
+    "fflate": "^0.8.4",
+    "preact": "^10.29.8",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/three": "^0.188.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8"
+  }
+}

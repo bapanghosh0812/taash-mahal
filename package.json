@@ -1,0 +1,24 @@
+{
+  "name": "taash-mahal",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Eight card and board games in real 3D for the browser",
+  "author": "Bapan Ghosh",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "play": "npm --prefix client run play",
+    "test": "node --import tsx --test shared/test/*.test.ts client/test/*.test.ts server/test/*.test.ts",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3"
+  }
+}

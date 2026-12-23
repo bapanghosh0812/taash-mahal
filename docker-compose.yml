@@ -1,0 +1,45 @@
+# Runs the game server and its database on one machine (a small VPS is enough to start).
+#   cp .env.example .env   (then fill in the secrets)
+#   docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: taash
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: taash
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  server:
+    build: { context: ., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      DATABASE_URL: postgres://taash:${DB_PASSWORD}@db:5432/taash
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      TRUST_PROXY: "1"
+      PORT: "8787"
+    ports:
+      - "127.0.0.1:8787:8787"
+  # HTTPS in front of the game server; its certificates renew by themselves. Point DOMAIN at this machine first.
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [server]
+    command: caddy reverse-proxy --from ${DOMAIN} --to server:8787
+    ports: ["80:80", "443:443"]
+    volumes: [certs:/data]
+  # a copy of the database every night, one file for each day of the week in ./backups
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes: ["./backups:/backups"]
+    entrypoint: ["/bin/sh", "-c", "sleep 60; while true; do pg_dump -h db -U taash taash | gzip > /backups/taash-$$(date +%a).sql.gz; sleep 86400; done"]
+volumes:
+  pgdata:
+  certs:
