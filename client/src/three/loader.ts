@@ -6,16 +6,53 @@ export interface Lamp { p: number[]; r: number; i: number; glow: number; col: st
 export interface PlaceMeta { name: string; groups: Group[]; lamps: Lamp[]; marks: Record<string, any>; water: any[]; sun: number[]; lr: number[] }
 
 declare const __TEXT_PACKS__: boolean;
-export async function fetchBytes(url: string, onProgress?: (got: number, total: number) => void): Promise<ArrayBuffer> {
-  if (__TEXT_PACKS__ && url.endsWith('.bin')) { const q = await fetch(url.replace(/bin$/, 'txt')); if (!q.ok) throw new Error(`${url}: ${q.status}`); const t = atob(await q.text()); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; }
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  const total = Number(r.headers.get('content-length') || 0);
-  if (!r.body || !onProgress) return r.arrayBuffer();
+const now = () => performance.now();
+const MOST = 6, STUCK = 6000; let beside = 0;
+async function pull(url: string, signal: AbortSignal, moved: () => void): Promise<ArrayBuffer> {
+  const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`${url}: ${r.status}`); moved();
+  if (!r.body) return r.arrayBuffer();
   const rd = r.body.getReader(); const parts: Uint8Array[] = []; let got = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress(got, total); }
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; moved(); }
   const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
   return out.buffer;
+}
+/** A portal's file server can hang or break off while a file is new to it. A file that breaks off is asked for again, one that
+ *  stands still is asked for once more beside the first ask, and the first whole one wins. */
+export function fetchBytes(url: string): Promise<ArrayBuffer> {
+  if (__TEXT_PACKS__ && url.endsWith('.bin')) return fetch(url.replace(/bin$/, 'txt')).then(async (q) => { if (!q.ok) throw new Error(`${url}: ${q.status}`); const t = atob(await q.text()); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; });
+  const asks: { c: AbortController; at: number; live: boolean }[] = []; let watch = 0, over = false;
+  return new Promise<ArrayBuffer>((yes, no) => {
+    const live = () => asks.some((a) => a.live);
+    const go = (extra = false) => {
+      const n = asks.length, a = { c: new AbortController(), at: now(), live: true }; asks.push(a); if (extra) beside++;
+      pull(n ? `${url}?again=${n}` : url, a.c.signal, () => { a.at = now(); }).then((b) => { over = true; yes(b); }, (e) => {
+        a.live = false; if (over || live()) return; if (asks.length < MOST) setTimeout(() => { if (!over && !live()) go(); }, 300 * 2 ** n); else no(e);
+      }).finally(() => { if (extra) beside--; });
+    };
+    go(); watch = window.setInterval(() => {
+      const t = now(), idle = Math.min(...asks.filter((a) => a.live).map((a) => t - a.at)); if (idle === Infinity) return;
+      if (idle > STUCK && asks.length < MOST && beside < 4) go(true);
+      for (const a of asks) if (a.live && t - a.at > STUCK * 2) a.c.abort();   // its place goes to another file
+    }, 1000);
+  }).finally(() => { over = true; clearInterval(watch); for (const a of asks) a.c.abort(); });
+}
+/** a picture for the 3D table, whole and unpacked */
+export async function picture(url: string): Promise<HTMLImageElement> {
+  const im = new Image(); im.decoding = 'async';
+  if (__TEXT_PACKS__ || /^(data|blob):/.test(url)) { im.src = url; await im.decode(); return im; }
+  const b = URL.createObjectURL(new Blob([await fetchBytes(url)], { type: 'image/webp' })); im.src = b;
+  try { await im.decode(); } finally { URL.revokeObjectURL(b); }
+  return im;
+}
+/** The pictures of the page itself: one that breaks off or hangs is asked for again, and shows nothing until it is whole. */
+export function mendPictures(): void {
+  if (__TEXT_PACKS__) return;
+  const seen = new WeakMap<HTMLImageElement, { u: string; n: number; t: number }>();
+  const of = (im: HTMLImageElement) => { const u = im.src.replace(/\?again=\d+$/, ''); let o = seen.get(im); if (!o || o.u !== u) { o = { u, n: 0, t: now() }; seen.set(im, o); } return o; };
+  const more = (im: HTMLImageElement) => { const o = of(im); if (o.n >= 4 || !/^http/.test(o.u)) return; const n = ++o.n; o.t = now(); setTimeout(() => { if (im.isConnected && seen.get(im) === o && of(im) === o) im.src = `${o.u}?again=${n}`; }, 300 * n); };
+  document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement) { e.target.setAttribute('data-gone', ''); more(e.target); } }, true);
+  document.addEventListener('load', (e) => { if (e.target instanceof HTMLImageElement) e.target.removeAttribute('data-gone'); }, true);
+  setInterval(() => { if (document.hidden) return; const w = innerWidth, h = innerHeight; for (const im of Array.from(document.images)) { if (im.complete) continue; const r = im.getBoundingClientRect(); const out = !r.width || r.right < 0 || r.bottom < 0 || r.left > w || r.top > h; const o = of(im); if (now() - o.t > (out ? 16000 : 8000) && !(out && o.n > 1)) more(im); } }, 2000);
 }
 
 export async function gunzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
@@ -41,10 +78,4 @@ export function parsePack(buf: ArrayBuffer): { meta: any; geo: (g: Group) => THR
     return b;
   };
   return { meta, geo };
-}
-
-/** weak phones get the pictures at half size */
-export async function loadImage(url: string, max = 4096): Promise<HTMLImageElement | HTMLCanvasElement> {
-  const im = new Image(); im.decoding = 'async'; im.src = url; await im.decode(); if (im.naturalWidth <= max) return im;
-  const c = document.createElement('canvas'); c.width = max; c.height = Math.round(im.naturalHeight / im.naturalWidth * max); const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return c;
 }

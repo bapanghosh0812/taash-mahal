@@ -102,6 +102,22 @@ const cacheRules = (): Plugin => ({
   },
 });
 
+/** The styles travel inside the page, so the first screen shows as soon as the page itself is there, and a main script that breaks off is asked for once more. */
+const firstScreen = (out = ''): Plugin => ({
+  name: 'first-screen',
+  apply: 'build',
+  enforce: 'post',
+  configResolved(c) { out = resolve(c.root, c.build.outDir); },
+  closeBundle() {
+    const page = join(out, 'index.html'); let html = readFileSync(page, 'utf8');
+    html = html.replace(/\s*<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/, (_, href: string) => {
+      const file = join(out, href), dir = href.slice(0, href.lastIndexOf('/') + 1); const css = readFileSync(file, 'utf8').trim().replace(/url\((?!["']?(?:data:|https?:|#))(["']?)(?:\.\/)?/g, `url($1${dir}`); unlinkSync(file); return `\n    <style>${css}</style>`;
+    });
+    html = html.replace(/<script type="module"/, `<script>addEventListener('error',function(e){var s=e.target;if(s&&s.type==='module'&&!/again/.test(s.src)){var n=document.createElement('script');n.type='module';n.src=s.src+'?again=1';setTimeout(function(){document.head.append(n)},800)}},true)</script>\n    <script type="module"`);
+    writeFileSync(page, html);
+  },
+});
+
 export default defineConfig(({ command, mode }) => {
   const portal = PORTALS.includes(mode);
   const platform = portal ? mode : 'web';
@@ -115,7 +131,7 @@ export default defineConfig(({ command, mode }) => {
       'import.meta.env.VITE_ALONE': JSON.stringify(alone ? '1' : ''),
       __TEXT_PACKS__: JSON.stringify(offline && command === 'build'),
     },
-    plugins: [portalSdk(platform), portal && mode !== 'gamepix' && noCardRoom(), (portal || site) && onlyWhatIsUsed(mode), site && cacheRules(), offline && textPacks()],
+    plugins: [portalSdk(platform), portal && mode !== 'gamepix' && noCardRoom(), (portal || site) && onlyWhatIsUsed(mode), site && cacheRules(), offline && textPacks(), (portal || site) && firstScreen()],
     esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
     base: './',
     server: { fs: { allow: ['..'] } },

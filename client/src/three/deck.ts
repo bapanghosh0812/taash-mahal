@@ -1,6 +1,7 @@
 import { SUIT_PATH } from '../art/suits';
 import { PALETTES } from '../../../shared/src/cosmetics';
 import { rcard } from '../../../shared/src/games/rangoli';
+import { picture } from './loader';
 
 /**
  * The decks, drawn on canvas in one sheet at the size the device needs. Every card is painted twice:
@@ -15,7 +16,7 @@ const FONT = '"Rozha One", serif', UI = '"Anek Latin Variable", sans-serif';
 let courts: HTMLImageElement | null = null;
 export async function loadDeckArt(base = './') {
   await Promise.all([document.fonts.load(`40px ${FONT}`), document.fonts.load(`700 20px ${UI}`)]).catch(() => {});
-  if (!courts) { const im = new Image(); im.src = base + 'ui/courts.webp'; await im.decode(); courts = im; }
+  if (!courts) { courts = await picture(base + 'ui/courts.webp'); }
 }
 
 interface Face { bg: string; bg2: string; ink: string[]; foil: boolean; tint: string[]; gold: string; keyline: string | null; plain?: boolean; glow?: boolean }

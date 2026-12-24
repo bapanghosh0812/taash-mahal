@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchBytes, picture } from './loader';
 import { view } from './view';
 
 /** A photographed place: one wide picture for each time of day, laid over simple ground and distance so it moves
@@ -10,22 +11,21 @@ export type Cut = '' | '-p' | '-s';
 interface Shot { map: THREE.Texture; env: THREE.WebGLRenderTarget; m: PlateMood; soft: Float32Array; cut: Cut }
 const FLOOR = .0, WALL = 10.5;
 
-async function image(url: string): Promise<HTMLImageElement> { const im = new Image(); im.decoding = 'async'; im.src = url; await im.decode(); return im; }
-async function json<T>(url: string): Promise<T> { const r = await fetch(url); if (!r.ok) throw new Error('place not found'); return r.json() as Promise<T>; }
+async function json<T>(url: string): Promise<T> { return JSON.parse(new TextDecoder().decode(await fetchBytes(url))) as T; }
 
 export class Plate {
   readonly root = new THREE.Group(); meta!: PlateMeta; private shots = new Map<string, Promise<Shot>>(); private live = new Map<string, Shot>(); private mat!: THREE.ShaderMaterial; private halo!: THREE.ShaderMaterial; private trash: { dispose(): void }[] = []; private mix = 1; private shown!: Shot; now = ''; dead = false;
   private constructor(readonly id: string, readonly base: string, private readonly r: THREE.WebGLRenderer, private readonly pm: THREE.PMREMGenerator, private cut: Cut) {}
 
   static async load(id: string, mood: string, base: string, r: THREE.WebGLRenderer, pm: THREE.PMREMGenerator, cut: Cut, onP?: (f: number) => void): Promise<Plate> {
-    const p = new Plate(id, base, r, pm, cut); const meta = await json<PlateMeta>(`${base}${id}.json`), mask = await image(meta.m); onP?.(.2); p.meta = meta; const tm = new THREE.Texture(mask); tm.flipY = false; tm.colorSpace = THREE.NoColorSpace; tm.generateMipmaps = false; tm.minFilter = THREE.LinearFilter; tm.needsUpdate = true; p.trash.push(tm);
+    const p = new Plate(id, base, r, pm, cut); const meta = await json<PlateMeta>(`${base}${id}.json`), mask = await picture(meta.m); onP?.(.2); p.meta = meta; const tm = new THREE.Texture(mask); tm.flipY = false; tm.colorSpace = THREE.NoColorSpace; tm.generateMipmaps = false; tm.minFilter = THREE.LinearFilter; tm.needsUpdate = true; p.trash.push(tm);
     const s = await p.shot(mood); onP?.(.95); p.make(tm, s); p.now = mood; p.shown = s; return p;
   }
   /** the picture and light of one time of day */
   private shot(mood: string): Promise<Shot> {
     const cut = this.cut, key = mood + cut; let q = this.shots.get(key); if (q) return q; const m = this.meta.moods[mood] ?? Object.values(this.meta.moods)[0];
     q = (async () => {
-      const [im, ei] = await Promise.all([image(`${this.base}${this.id}-${mood}${cut}.webp`), image(m.e)]);
+      const [im, ei] = await Promise.all([picture(`${this.base}${this.id}-${mood}${cut}.webp`), picture(m.e)]);
       const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
       const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(ei, 0, 0, 128, 64); const d = x.getImageData(0, 0, 128, 64).data; const f = new Float32Array(128 * 64 * 4), lg = Math.log2(1 + m.envMax * m.K);
       for (let y = 0; y < 64; y++) for (let i = 0; i < 128; i++) { const a = (y * 128 + i) * 4, b = ((63 - y) * 128 + i) * 4; for (let k = 0; k < 3; k++) f[b + k] = (Math.pow(2, d[a + k] / 255 * lg) - 1) / m.K; f[b + 3] = 1; }

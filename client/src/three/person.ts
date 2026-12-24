@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fetchBytes, gunzip } from './loader';
+import { fetchBytes, gunzip, picture } from './loader';
 
 /** A player at the table. They were photographed under twelve separate lights, layer by layer, with the depth of every point;
  *  here the pictures are lit again by the place they sit in and move on the bones they were posed with. */
@@ -10,7 +10,7 @@ interface PData { meta: PMeta; geo: Map<string, THREE.BufferGeometry>; look: THR
 const cache = new Map<string, Promise<PData>>(); const VIEWS = [0, -26, 26].map((d) => d * Math.PI / 180);
 
 async function tex(url: string, k: number, color: boolean): Promise<THREE.Texture> {
-  const im = new Image(); im.src = url; await im.decode(); let src: any = im; if (k < 1) src = await createImageBitmap(im, { resizeWidth: Math.round(im.naturalWidth * k), resizeHeight: Math.round(im.naturalHeight * k), resizeQuality: 'high', premultiplyAlpha: 'none' }).catch(() => im);
+  const im = await picture(url); let src: any = im; if (k < 1) src = await createImageBitmap(im, { resizeWidth: Math.round(im.naturalWidth * k), resizeHeight: Math.round(im.naturalHeight * k), resizeQuality: 'high', premultiplyAlpha: 'none' }).catch(() => im);
   const t = new THREE.Texture(src); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
 }
 /** a lap of gathered cloth must stay under the table top, which lies just below the resting wrist */

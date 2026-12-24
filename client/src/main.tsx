@@ -14,6 +14,7 @@ import './clarity.css';
 import './khaas.css';
 import './phone.css';
 import { StageHost, stage, stageError } from './three/host';
+import { mendPictures } from './three/loader';
 import { Icon } from './ui/icons';
 import { conn, kickedReason, me, rewards, screen, toasts } from './store';
 import { w } from './words';
@@ -102,4 +103,5 @@ if (import.meta.env.VITE_PREVIEW) {
 } else {
   void platform.init().then(() => { void connect(); void import('./count').then((c) => c.startCount()); });
 }
+mendPictures();
 render(<App />, document.getElementById('app')!);

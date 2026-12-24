@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameId } from '../../../shared/src/games/types';
 import { ITEM } from '../../../shared/src/cosmetics';
 import { loadPack } from './pack';
+import { picture } from './loader';
 import { paintFelt } from './felt';
 import { ludoBoardCanvas } from './ludoart';
 import { FRAME } from './frame';
@@ -9,7 +10,7 @@ import { FRAME } from './frame';
 const texs = new Map<string, THREE.Texture>();
 /** close-up surfaces that repeat: wool, wood, linen */
 export function surf(name: string, color = false): THREE.Texture {
-  let t = texs.get(name); if (t) return t; const b = import.meta.env.BASE_URL; const one = document.createElement('canvas'); one.width = one.height = 1; const c = one.getContext('2d')!; c.fillStyle = color ? '#6b3f22' : 'rgb(128,128,128)'; c.fillRect(0, 0, 1, 1); t = new THREE.Texture(one); t.needsUpdate = true; const T = t; new THREE.ImageLoader().load(`${b.endsWith('/') ? b : b + '/'}tex/${name}.webp`, (img) => { T.dispose(); T.image = img; T.needsUpdate = true; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; texs.set(name, t); return t;
+  let t = texs.get(name); if (t) return t; const b = import.meta.env.BASE_URL; const one = document.createElement('canvas'); one.width = one.height = 1; const c = one.getContext('2d')!; c.fillStyle = color ? '#6b3f22' : 'rgb(128,128,128)'; c.fillRect(0, 0, 1, 1); t = new THREE.Texture(one); t.needsUpdate = true; const T = t; void picture(`${b.endsWith('/') ? b : b + '/'}tex/${name}.webp`).then((img) => { T.dispose(); T.image = img; T.needsUpdate = true; }).catch(() => {}); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; texs.set(name, t); return t;
 }
 
 /** The table of one game. The cloth colour and the rim follow what the player wears from the shop. */
