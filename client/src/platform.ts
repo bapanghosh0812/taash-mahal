@@ -35,6 +35,7 @@ interface Y8SDKType {
   init(app: { appId: string; autoLogin?: boolean }, ads?: { gameId: string; preloadAdBreaks?: string; sound?: string; onReady?: () => void }): unknown;
   showAd(o: Y8Ad): Promise<unknown>;
   getPlatformLocale?(): Promise<string>;
+  onAuth?(f: (user: unknown, error: unknown) => void): void;
 }
 const w = window as unknown as { PokiSDK?: PokiSDKType; CrazyGames?: { SDK: CrazySDKType }; GamePix?: GamePixType; y8?: { sdk(): Y8SDKType; emitReadyEvent?(): void } };
 
@@ -85,7 +86,8 @@ class Platform {
       if (this.y8) return;
       try {
         this.y8 = w.y8!.sdk();
-        void this.y8.init({ appId: Y8_APP, autoLogin: true }, { gameId: Y8_GAME, preloadAdBreaks: 'auto', sound: 'on' });
+        void this.y8.init({ appId: Y8_APP, autoLogin: true }, { gameId: Y8_GAME, preloadAdBreaks: 'on', sound: 'on' });
+        this.y8.onAuth?.(() => {});   // the game needs no account: whoever plays, plays
         void this.y8.getPlatformLocale?.().then((l) => this.onLocale?.(l)).catch(() => {});
       } catch { this.y8 = null; }
     });

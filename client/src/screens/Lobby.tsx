@@ -49,7 +49,7 @@ export function useBackdrop(game: GameId | null, place: string, dim = false): bo
     void (async () => {
       const g = game ?? 'callbreak'; const n = gameInfo(g).seats; const base = PLACES.findIndex((p) => p.id === place) * 3;
       await Promise.all([st.setTable(g, eq?.table ?? 'table.green.teak'), st.setPlace(place), st.setSeats(n === 1 ? [null] : Array.from({ length: n }, (_, i) => (i ? { avatar: base + i } : null)))]).catch((e) => console.warn(e));
-      if (off) return; st.setMood(moodNow(), true); st.setDeck(BOARDS[g].deck ?? 'std', faceOf(g, eq?.face ?? 'face.classic'), eq?.back ?? 'back.jali.royal'); st.show(lobbyPieces(g, box.value.tall), true); setReady(true);
+      if (off) return; st.setMood(moodNow(), true); st.setDeck(BOARDS[g].deck ?? 'std', faceOf(g, eq?.face ?? 'face.classic'), eq?.back ?? 'back.jali.royal'); st.table.turnBoard(g === 'ludo' ? 3 : 0); st.show(lobbyPieces(g, box.value.tall), true); setReady(true);
     })(); return () => { off = true; };
   }, [st, game, place]);
   useEffect(() => { if (!st) return; const tall = box.value.tall; st.look(dim ? { yaw: .25, dep: 3, dist: 1.12, ey: 0, fov: 0 } : tall ? { yaw: 0, dep: -4, dist: 1.02, ey: -1, fov: 0, sy: box.value.phone ? .16 : .20 } : { yaw: -.06, dep: -4, dist: 1.14, ey: -1.5, fov: -2, sx: .13, sy: .10 }); const i = setInterval(() => { if (!document.hidden) st.idle(); }, 2600); return () => { clearInterval(i); st.look({}); }; }, [st, dim, box.value.tall]);
