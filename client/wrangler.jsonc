@@ -4,6 +4,6 @@
   "compatibility_date": "2026-12-23",
   "assets": { "directory": "./dist-site" },
   // false: the page opens only at its unlisted preview address. true: it is public at the main address.
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": true
 }
