@@ -21,7 +21,9 @@ interface CrazySDKType {
 /** GamePix SDK 3, with its loading and start signals sent by the game ("manual") */
 interface GamePixType {
   lifecycle: { loading(percent: number): unknown; loaded(): Promise<unknown>; gameStart(): unknown };
-  events: { on(name: 'pause' | 'resume' | 'soundOff' | 'soundOn', f: () => void): unknown };
+  events: { on(name: 'pause' | 'resume', f: () => void): unknown };
+  soundOff?: () => void;
+  soundOn?: () => void;
   ads: { interstitial(): Promise<{ success: boolean }>; reward(): Promise<{ success: boolean }> };
   happyMoment(kind?: string): void;
 }
@@ -68,9 +70,10 @@ class Platform {
       if (ID === 'gamepix' && w.GamePix) {
         w.GamePix.events.on('pause', () => { this.began?.(); this.onAd?.(true); });
         w.GamePix.events.on('resume', () => this.onAd?.(false));
-        w.GamePix.events.on('soundOff', () => this.onSound?.(false));
-        w.GamePix.events.on('soundOn', () => this.onSound?.(true));
         w.GamePix.lifecycle.loading(10);
+        // the player's own sound button asks for these two as plain functions
+        w.GamePix.soundOff = () => this.onSound?.(false);
+        w.GamePix.soundOn = () => this.onSound?.(true);
       }
       if (ID === 'y8' && Y8_APP) this.startY8();
     } catch { /* the game must start even when the SDK cannot (ad blockers) */ }
