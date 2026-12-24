@@ -86,6 +86,7 @@ const adOn = signal(false);
 const away = signal(false);
 const comeBack = () => { away.value = false; setMute(document.hidden, 'away'); localTable()?.hold(false, 'blur'); };
 platform.onAd = (on) => { adOn.value = on; setMute(on, 'ad'); localTable()?.hold(on, 'ad'); };
+platform.onSound = (on) => setMute(!on, 'portal');
 document.addEventListener('visibilitychange', () => setMute(document.hidden || away.value, 'away'));
 if (PORTAL) {
   keepPageStill();

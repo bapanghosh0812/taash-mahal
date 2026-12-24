@@ -114,22 +114,27 @@ export class LocalTable {
   private speed(): Speed { return this.o.speed?.() ?? 'easy'; }
 
   private why = new Set<string>();
+  private heldAt = 0;
   /** Holds the whole table, clocks included (a guided tip or the rules are open, an ad runs). Only the player sits here, so nobody waits. It goes on when every reason is gone. */
   hold(on: boolean, why = 'tip'): void {
     if (this.stopped) return; if (on) this.why.add(why); else this.why.delete(why); on = this.why.size > 0;
     if (this.over || !this.s || on === !!this.held) return;
     if (on) {
       clearTimeout(this.timer);
+      this.heldAt = Date.now();
       this.held = { left: this.due ? Math.max(0, this.due.at - Date.now()) : -1, turn: this.turnEndsAt ? Math.max(0, this.turnEndsAt - Date.now()) : 0, fn: this.due?.fn ?? (() => undefined) };
       this.due = null;
     } else {
       const h = this.held!; this.held = null;
       if (this.turnEndsAt) this.turnEndsAt = Date.now() + h.turn;
+      if (this.resting?.endsAt && h.left >= 0) this.resting.endsAt = Date.now() + h.left;
       if (h.left >= 0) this.later(h.left, h.fn);
     }
     this.emit({ k: 'sync' });
   }
   get isHeld() { return !!this.held; }
+  /** How long the table has been held: the clocks on screen stand still for that time. */
+  get heldFor() { return this.held ? Date.now() - this.heldAt : 0; }
 
   /** The player has seen enough: end a rest at the table now. */
   next(): void { const f = this.goOn; if (!f || this.over) return; this.why.clear(); if (this.held) this.hold(false); clearTimeout(this.timer); this.due = null; f(); }

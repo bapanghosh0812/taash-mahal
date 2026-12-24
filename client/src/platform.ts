@@ -21,7 +21,7 @@ interface CrazySDKType {
 /** GamePix SDK 3, with its loading and start signals sent by the game ("manual") */
 interface GamePixType {
   lifecycle: { loading(percent: number): unknown; loaded(): Promise<unknown>; gameStart(): unknown };
-  events: { on(name: 'pause' | 'resume', f: () => void): unknown };
+  events: { on(name: 'pause' | 'resume' | 'soundOff' | 'soundOn', f: () => void): unknown };
   ads: { interstitial(): Promise<{ success: boolean }>; reward(): Promise<{ success: boolean }> };
   happyMoment(kind?: string): void;
 }
@@ -56,6 +56,8 @@ class Platform {
   private ready: Promise<unknown> = Promise.resolve();
   /** called with true while an ad runs or the portal asks for a pause: the game mutes and holds still */
   onAd: ((running: boolean) => void) | null = null;
+  /** the portal's own sound button */
+  onSound: ((on: boolean) => void) | null = null;
   /** the portal knows the player's language (Y8: the site they came from) */
   onLocale: ((code: string) => void) | null = null;
 
@@ -66,6 +68,8 @@ class Platform {
       if (ID === 'gamepix' && w.GamePix) {
         w.GamePix.events.on('pause', () => { this.began?.(); this.onAd?.(true); });
         w.GamePix.events.on('resume', () => this.onAd?.(false));
+        w.GamePix.events.on('soundOff', () => this.onSound?.(false));
+        w.GamePix.events.on('soundOn', () => this.onSound?.(true));
         w.GamePix.lifecycle.loading(10);
       }
       if (ID === 'y8' && Y8_APP) this.startY8();

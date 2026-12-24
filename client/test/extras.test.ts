@@ -51,3 +51,10 @@ test('when a practice game is over its last cards can be played once more, and i
     t.again(); assert.equal(t.over, false); assert.equal(views.at(-1).result, null); assert.equal(t.redo, true); end(); assert.ok(t.over, g + ' again'); assert.ok(views.at(-1).result); t.stop();
   }
 });
+
+test('the clocks on screen stand still while the table is held, and go on from there', async () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const { t, views } = table('callbreak'); t.start(); assert.ok(toMe(t)); const left = () => t.turnEndsAt - (Date.now() - t.heldFor);
+  t.hold(true, 'ad'); const at = left(); assert.ok(at > 1000); await wait(60); assert.ok(Math.abs(left() - at) <= 3, 'still while held'); assert.ok(t.heldFor >= 55);
+  t.hold(false, 'ad'); assert.equal(t.heldFor, 0); assert.ok(Math.abs(left() - at) <= 5, 'goes on from the same second'); assert.equal(views.at(-1).turnEndsAt, t.turnEndsAt); t.stop();
+});

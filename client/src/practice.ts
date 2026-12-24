@@ -1,4 +1,4 @@
-import { me, screen, settings, setLatestTable, tableGone, tableInbox } from './store';
+import { me, screen, serverNow, settings, setLatestTable, tableGone, tableInbox } from './store';
 import { LocalTable, type LocalOpts } from './host/local';
 import { gameInfo } from '../../shared/src/games';
 import type { GameId } from '../../shared/src/games/types';
@@ -14,6 +14,8 @@ import { platform } from './platform';
 let cur: LocalTable | null = null;
 export const isLocal = () => !!cur;
 export const localTable = () => cur;
+/** The time by the clocks on screen: it stands still while the table is held. */
+export const tableNow = () => serverNow() - (cur?.heldFor ?? 0);
 
 function push(v: TableView) {
   setLatestTable(v);

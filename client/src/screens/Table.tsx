@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { latestTable, me, screen, serverNow, settings, saveSettings, tableGone, tableInbox, toast } from '../store';
+import { latestTable, me, screen, settings, saveSettings, tableGone, tableInbox, toast } from '../store';
 import { act, call } from '../net';
 import { tr } from '../i18n';
 import { w } from '../words';
@@ -20,7 +20,7 @@ import { ITEM } from '../../../shared/src/cosmetics';
 import { TABLES } from '../../../shared/src/economy';
 import { gameInfo } from '../../../shared/src/games';
 import type { TableView } from '../../../shared/src/protocol';
-import { isLocal, localTable, leaveLocal, startPractice, startLearning, startLocal } from '../practice';
+import { isLocal, localTable, tableNow, leaveLocal, startPractice, startLearning, startLocal } from '../practice';
 import { Pin, box, clearPieces, stage, useApart } from '../three/host';
 import { KHAAS } from '../khaas';
 import { KhaasSheet, SeatCard, panel } from '../khaas/sheet';
@@ -190,9 +190,9 @@ export function Table() {
   /** Share of the turn left for a seat, from the server's deadline (the same for every viewer). */
   const timerOf = (seat: number): number | null => {
     if (view.turn !== seat || !view.turnEndsAt || view.over) return null;
-    return Math.max(0, Math.min(1, (view.turnEndsAt - serverNow()) / (view.turnMs || 15000)));
+    return Math.max(0, Math.min(1, (view.turnEndsAt - tableNow()) / (view.turnMs || 15000)));
   };
-  const secsOf = (_seat: number) => Math.max(0, Math.ceil((view.turnEndsAt - serverNow()) / 1000));
+  const secsOf = (_seat: number) => Math.max(0, Math.ceil((view.turnEndsAt - tableNow()) / 1000));
   if (myTurn && view.turnEndsAt) { const left = secsOf(view.you); if (left <= 5 && left > 0 && lastTick.current !== left) { lastTick.current = left; sfx.tick(); } }
 
   const my = view.seats[view.you]; const myNote = view.started && !board.solo ? board.seatNote?.(view, view.you, ph) : null; const allAi = people <= 1;

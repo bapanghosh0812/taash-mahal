@@ -4,9 +4,9 @@ import { sfx } from '../audio';
 import { act } from '../net';
 import { PORTAL } from '../portal';
 import { platform } from '../platform';
-import { localTable } from '../practice';
+import { localTable, tableNow } from '../practice';
 import { lang, setLang, tr, type Lang } from '../i18n';
-import { saveSettings, serverNow, settings } from '../store';
+import { saveSettings, settings } from '../store';
 import type { Story } from '../boards/say';
 import type { TableView } from '../../../shared/src/protocol';
 import type { Speed } from '../../../shared/src/pace';
@@ -39,7 +39,7 @@ async function goOn(view: TableView) { if (going) return; going = true; sfx.clic
 export function GoOn({ view, label, children }: { view: TableView; label: string; children?: ComponentChildren }) {
   const r = view.rest!; const [, tick] = useState(0); const done = r.done.includes(view.you), many = r.need.length > 1;
   useEffect(() => { const i = setInterval(() => tick((x) => x + 1), 250); return () => clearInterval(i); }, []);
-  const left = r.endsAt ? Math.max(0, Math.ceil((r.endsAt - serverNow()) / 1000)) : 0;
+  const left = r.endsAt ? Math.max(0, Math.ceil((r.endsAt - tableNow()) / 1000)) : 0;
   return (
     <div class="go-on">
       {children}
