@@ -85,6 +85,7 @@ npm run dev:client        # in a second terminal: the game on http://localhost:5
 ```
 
 The admin page is at http://localhost:8787/admin (start the server with `ADMIN_TOKEN=some-secret`).
+## Demo Live URL:- https://preview-play.taashmahal.workers.dev/
 
 ## Tests
 
