@@ -73,6 +73,13 @@
 @media (max-height: 480px) { .low .result { zoom: .82; } }
 @media (max-height: 400px) { .low .result { zoom: .68; } .low .caller { zoom: .8; width: min(430px, calc((100vw - 330px) * 1.22)); } .low .star-tip { display: none; } .low .dock-panel { zoom: .84; } .low .redeal { position: fixed; left: 10px; top: 176px; right: auto; bottom: auto; zoom: .84; margin: 0; } .low .tally { zoom: .68; } .low .hud { zoom: .84; } .low .plate { zoom: .84; } .low .turn-hint { zoom: .82; } .low .dock .btn { zoom: .9; } }
 
+/* a small frame on a web page (760 x 570): the same table with smaller signs */
+@media (max-width: 980px) and (min-aspect-ratio: 4/5) {
+  :root:not(.ph) .wide:not(.low) .caller { zoom: .76; width: calc((100vw - 380px) * 1.31); } :root:not(.ph) .wide:not(.low) .hud { zoom: .78; } :root:not(.ph) .wide:not(.low) .plate { zoom: .84; } :root:not(.ph) .wide:not(.low) .tally { zoom: .62; translate: 0 -26px; }
+  :root:not(.ph) .wide:not(.low) .me-plate, :root:not(.ph) .wide:not(.low) .fabs { zoom: .82; } :root:not(.ph) .wide:not(.low) .turn-hint { zoom: .84; }
+}
+@media (max-width: 860px) and (min-aspect-ratio: 4/5) { :root:not(.ph) .wide:not(.low) .dock .btn { zoom: .82; } }
+
 /* the board stays free: on a wide screen the Ludo buttons stand beside it, not on it */
 .wide:not(.low).game-ludo .dock { left: auto; right: 16px; bottom: calc(80px + var(--sab)); transform: none; align-items: flex-end; max-width: 270px; } .wide.game-ludo .dock .act-row { flex-direction: column; align-items: stretch; gap: 11px; } .wide:not(.low).game-ludo .dock .turn-hint { max-width: 270px; text-align: left; }
 /* a browser window on a small laptop: the hint waits at the side, so the cards on the table stay in sight */
