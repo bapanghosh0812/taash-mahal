@@ -481,8 +481,8 @@ function rummyBot(v: RummyView, rng: Rng): RummyAction {
   const wr = v.wildRank;
   if (v.can.drawClosed || v.can.drawOpen) {
     const now = handScore(v.hand, wr);
-    // very poor opening hand: sometimes walk away cheaply
-    if (v.can.drop && v.dropCost <= FIRST_DROP * 1.25 && now >= 100 && !v.hand.some((c) => isJoker(c, wr)) && rng.int(4) === 0 && !(v.limit && v.totals[v.seat] + v.dropCost >= v.limit)) {
+    // very poor opening hand: sometimes walk away cheaply, but never as the last opponent: a deal must not end before everyone has played
+    if (v.can.drop && v.seats.filter((p) => p.status === 'in').length > 2 && v.dropCost <= FIRST_DROP * 1.25 && now >= 100 && !v.hand.some((c) => isJoker(c, wr)) && rng.int(4) === 0 && !(v.limit && v.totals[v.seat] + v.dropCost >= v.limit)) {
       return { t: 'drop' };
     }
     if (v.can.drawOpen && v.openTop !== null) {
