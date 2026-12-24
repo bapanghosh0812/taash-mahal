@@ -1,9 +1,10 @@
 /**
- * One-device build only (`npm run play`): the whole game against the computer, with no server.
+ * The game on one device, with no server: `npm run play` and the builds for Poki, GamePix and Y8.
  * Your profile (coins, shop, missions, trophies, ranks) is kept in this browser, and coin tables
  * run the real game rules and computer players in the browser through the same payout code the
  * server uses. Things that need other real people (private tables, tournaments, the global
- * leaderboard) answer that they need the server. Release builds never include this file.
+ * leaderboard) answer that they need the server; the portal builds do not show them at all.
+ * Builds that talk to the server never include this file.
  */
 import { conn, config, me, queue, rewards } from './store';
 import { startLocal } from './practice';
@@ -17,10 +18,15 @@ import type { GameId, GameResult } from '../../shared/src/games/types';
 import { coinsFor, rpPlace } from '../../shared/src/payouts';
 import { rpChange, TIERS, tierIndex, tierOf } from '../../shared/src/ranks';
 import type { Me, MatchResult, TourneyView } from '../../shared/src/protocol';
+import { READY } from '../../shared/src/cast';
+import { FREE_SEATS, OWN_PAGE, PORTAL, prizeAt } from './portal';
+import { tr } from './i18n';
 
-const KEY = 'tm_preview_v2';
+const KEY = PORTAL ? 'tm_save_1' : 'tm_preview_v2';
 const today = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
+/** the day's missions are drawn from this name */
+const WHO = 'preview';
 interface Saved { me: Me; day: string; adsUsed: number; solWins: number; lastDaily: string }
 
 function fresh(): Saved {
@@ -28,9 +34,9 @@ function fresh(): Saved {
   return {
     day, adsUsed: 0, solWins: 0, lastDaily: '',
     me: {
-      id: 'preview', name: 'Khiladi', coins: START_COINS, rp: 0, xp: 0, avatar: 0, equip: { ...DEFAULT_EQUIP } as Record<Kind, string>,
+      id: WHO, name: PORTAL ? tr('Player', 'Khiladi') : 'Khiladi', coins: START_COINS, rp: 0, xp: 0, avatar: 0, equip: { ...DEFAULT_EQUIP } as Record<Kind, string>,
       owned: [...STARTER_ITEMS], stats: emptyStats(), achievements: [], streak: 0, dailyReady: true,
-      missions: missionsFor('preview', day).map((d) => ({ id: d.id, text: d.text, target: d.target, progress: 0, reward: d.reward, claimed: false })),
+      missions: missionsFor(WHO, day).map((d) => ({ id: d.id, text: d.text, target: d.target, progress: 0, reward: d.reward, claimed: false })),
       titles: [], title: '', adRewardsLeft: MAX_AD_REWARDS_PER_DAY, isGuest: true, activeTableId: null,
     },
   };
@@ -57,7 +63,7 @@ function rollDay() {
   S.day = d;
   S.adsUsed = 0;
   S.solWins = 0;
-  S.me.missions = missionsFor('preview', d).map((x) => ({ id: x.id, text: x.text, target: x.target, progress: 0, reward: x.reward, claimed: false }));
+  S.me.missions = missionsFor(WHO, d).map((x) => ({ id: x.id, text: x.text, target: x.target, progress: 0, reward: x.reward, claimed: false }));
   S.me.dailyReady = S.lastDaily !== d;
 }
 
@@ -79,7 +85,7 @@ const fail = (e: string): never => { throw new Error(e); };
 
 function addMissions(d: Delta) {
   for (const x of S.me.missions) {
-    const def = missionsFor('preview', S.day).find((y) => y.id === x.id);
+    const def = missionsFor(WHO, S.day).find((y) => y.id === x.id);
     const inc = def ? d[def.metric] ?? 0 : 0;
     if (inc && !x.claimed) x.progress = Math.min(x.target, x.progress + inc);
   }
@@ -128,15 +134,17 @@ function record(t: LocalTable, place: number, coins: number, rp: number, won: bo
 
 function coinTableEnd(t: LocalTable, res: GameResult): MatchResult {
   const zero = () => t.seats.map(() => 0);
-  const out: MatchResult = { order: res.order, coins: zero(), rp: zero(), xp: zero(), canDouble: true };
+  const out: MatchResult = { order: res.order, coins: zero(), rp: zero(), xp: zero(), canDouble: !OWN_PAGE };   // no videos to watch on the game's own page
   const place = res.order.indexOf(0);
   const level = TABLES.find((x) => x.id === t.o.tableId)?.level ?? 0;
-  const coins = coinsFor(GAMES[t.game].payout, t.o.entry, t.n, res, 0, place);
+  const kind = GAMES[t.game].payout, team = kind === 'team';
+  const coins = FREE_SEATS ? (team ? (res.winners?.includes(0) ? prizeAt(t.o.tableId ?? '', true)[0] : 0) : prizeAt(t.o.tableId ?? '')[place] ?? 0) : coinsFor(kind, t.o.entry, t.n, res, 0, place);
   const rp = rpChange(rpPlace(t.n, res, 0, place), level, S.me.rp);
   const won = res.winners ? res.winners.includes(0) : place === 0;
   out.coins[0] = coins;
   out.rp[0] = rp;
   out.xp[0] = record(t, place, coins, rp, won);
+  extra = { id: t.id, coins: Math.max(0, coins - t.o.entry) };
   return out;
 }
 
@@ -148,7 +156,8 @@ function solitaireEnd(t: LocalTable, res: GameResult): MatchResult {
   return out;
 }
 
-let lastDoubled = '';
+/** what a watched ad adds after the last coin table */
+let extra = { id: '', coins: 0 };
 
 function sundayAt(h: number): number {
   const d = new Date();
@@ -167,12 +176,13 @@ export function previewCall(m: string, a: any): unknown {
       const t = TABLES.find((x) => x.id === a?.tableId);
       if (!t || !gameInfo(game)?.coins) fail('Unknown table');
       if (TIERS.indexOf(tierOf(p.rp)) < tierIndex(t!.minRank)) fail(`${t!.name} needs ${TIERS[tierIndex(t!.minRank)].name} rank`);
-      if (p.coins < t!.entry) fail('Not enough coins for this table');
-      p.coins -= t!.entry;
+      const entry = FREE_SEATS ? 0 : t!.entry;
+      if (p.coins < entry) fail('Not enough coins for this table');
+      p.coins -= entry;
       save();
       queue.value = null;
-      startLocal({ game, kind: 'public', title: `${gameInfo(game).name} · ${t!.name}`, entry: t!.entry, tableId: t!.id, onEnd: coinTableEnd });
-      return null;
+      startLocal({ game, kind: 'public', title: `${gameInfo(game).name} · ${t!.name}`, entry, tableId: t!.id, onEnd: coinTableEnd });
+      return 'local';
     }
     case 'solo.start': {
       const draw = a?.draw === 3 ? 3 : 1;
@@ -182,11 +192,14 @@ export function previewCall(m: string, a: any): unknown {
     case 'queue.leave': queue.value = null; return null;
     case 'table.double': {
       const id = String(a?.tableId ?? '');
-      if (lastDoubled === id) fail('Already doubled');
+      if (extra.id !== id || !extra.coins) fail('Already doubled');
       if (S.adsUsed >= MAX_AD_REWARDS_PER_DAY) fail('No more ad rewards today');
-      lastDoubled = id;
+      const c = extra.coins;
+      extra = { id: '', coins: 0 };
       S.adsUsed++;
-      return 0;
+      p.coins += c;
+      save();
+      return c;
     }
     case 'shop.buy': {
       const it = ITEM[a?.item];
@@ -227,7 +240,7 @@ export function previewCall(m: string, a: any): unknown {
       return x!.reward;
     }
     case 'ad.refill': {
-      if (p.coins >= REFILL_BELOW) fail(`Refills are for under ${REFILL_BELOW} coins`);
+      if (!PORTAL && p.coins >= REFILL_BELOW) fail(`Refills are for under ${REFILL_BELOW} coins`);
       if (S.adsUsed >= MAX_AD_REWARDS_PER_DAY) fail('No more ad rewards today');
       S.adsUsed++;
       p.coins += REFILL_COINS;
@@ -241,7 +254,7 @@ export function previewCall(m: string, a: any): unknown {
       save();
       return null;
     }
-    case 'profile.avatar': p.avatar = Math.max(0, Math.min(23, Number(a?.avatar) || 0)); save(); return null;
+    case 'profile.avatar': { const i = Number(a?.avatar) || 0; if (READY.includes(i)) p.avatar = i; save(); return null; }
     case 'profile.title': p.title = p.titles.includes(a?.title) ? a.title : ''; save(); return null;
     case 'leaderboard': {
       const row = { rank: 1, name: p.name, rp: p.rp, wins: p.stats.wins, avatar: p.avatar, frame: p.equip.frame, title: p.title, me: true };

@@ -1,0 +1,9 @@
+{
+  // The game's own web page. Cloudflare serves the finished files of `npm run build:site`; no code runs there.
+  "name": "play",
+  "compatibility_date": "2026-12-23",
+  "assets": { "directory": "./dist-site" },
+  // false: the page opens only at its unlisted preview address. true: it is public at the main address.
+  "workers_dev": false,
+  "preview_urls": true
+}

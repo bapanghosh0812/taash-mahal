@@ -14,13 +14,16 @@ import type { GameId } from '../../../shared/src/games/types';
 import { BOARDS } from '../boards';
 import { lastGame } from '../store';
 import { useBackdrop } from './Lobby';
-import { LangPick, SpeedPick } from '../ui/caller';
+import { CardsPick, LangPick, SpeedPick } from '../ui/caller';
 import { lessonOf } from '../learn';
 import { startLearning } from '../practice';
 import { tr } from '../i18n';
 import { w } from '../words';
 import { RulesBody } from './Table';
 import { photoOf } from '../three/places';
+import { platform } from '../platform';
+import { READY } from '../../../shared/src/cast';
+import { ALONE, FREE_SEATS, PORTAL } from '../portal';
 
 const back = () => (screen.value = 'lobby');
 /** a round medal for the first three places, the number for the rest */
@@ -63,7 +66,7 @@ export function Missions() {
 
 export function Trophies() {
   const m = me.value!;
-  const groups: [string, string][] = [['play', tr('Playing', 'Khelna')], ['skill', tr('Skill', 'Hunar')], ['collect', tr('Collection', 'Jodna')], ['tourney', 'Tournament']];
+  const groups: [string, string][] = [['play', tr('Playing', 'Khelna')], ['skill', tr('Skill', 'Hunar')], ['collect', tr('Collection', 'Jodna')], ...(ALONE ? [] : [['tourney', 'Tournament'] as [string, string]])];
   const got = new Set(m.achievements);
   return (
     <div class="page">
@@ -112,12 +115,12 @@ export function Leaders() {
           </div>
         ))}
       </div>
-      <div class="next-rank"><i class="bar"><em style={{ width: `${tierProgress(m.rp) * 100}%` }} /></i><p>{tr(`Win at coin tables to gain rank points. Master and Grandmaster players can enter the monthly Grand Finale. You are ${Math.round(tierProgress(m.rp) * 100)}% of the way to the next rank.`, `Coin table pe jeeto toh rank point badhte hain. Master aur Grandmaster mahine ke Grand Finale mein khel sakte hain. Agli rank tak tum ${Math.round(tierProgress(m.rp) * 100)}% pahunch gaye.`)}</p></div>
-      <div class="lb">
+      <div class="next-rank"><i class="bar"><em style={{ width: `${tierProgress(m.rp) * 100}%` }} /></i><p>{ALONE ? tr(`Win at the tables to gain rank points. Higher ranks open the later tables. You are ${Math.round(tierProgress(m.rp) * 100)}% of the way to the next rank.`, `Table pe jeeto toh rank point badhte hain. Rank badhne pe aage ki table khulti hain. Agli rank tak tum ${Math.round(tierProgress(m.rp) * 100)}% pahunch gaye.`) : tr(`Win at coin tables to gain rank points. Master and Grandmaster players can enter the monthly Grand Finale. You are ${Math.round(tierProgress(m.rp) * 100)}% of the way to the next rank.`, `Coin table pe jeeto toh rank point badhte hain. Master aur Grandmaster mahine ke Grand Finale mein khel sakte hain. Agli rank tak tum ${Math.round(tierProgress(m.rp) * 100)}% pahunch gaye.`)}</p></div>
+      {!ALONE && <div class="lb">
         {data ? data.rows.map(row) : <div class="spinner" />}
         {data && !data.rows.some((r) => r.me) && <><div class="lb-gap" />{row(data.me)}</>}
-      </div>
-      {(data as { note?: string } | null)?.note && <p class="tiny">{w((data as { note?: string }).note!)}</p>}
+      </div>}
+      {!ALONE && (data as { note?: string } | null)?.note && <p class="tiny">{w((data as { note?: string }).note!)}</p>}
     </div>
   );
 }
@@ -238,8 +241,8 @@ export function Profile() {
       </div>
       <div class="stats">
         {stat(tr('Games', 'Game khele'), s.games)}{stat(tr('Wins', 'Jeete'), s.wins)}{stat(tr('Win rate', 'Jeet ka hissa'), s.games ? Math.round((s.wins / s.games) * 100) + '%' : '-')}
-        {stat(tr('Tricks', 'Haath'), s.tricks)}{stat(tr('Hands won', 'Pot jeete'), s.handsWon ?? 0)}{stat(tr('Best streak', 'Lagataar jeet'), s.bestStreak)}
-        {stat(tr('Tournaments', 'Tournament'), s.tourneyPlayed)}{stat(tr('Finals', 'Final'), s.tourneyFinals)}{stat(tr('Trophies', 'Trophy'), m.achievements.length)}
+        {stat(tr('Tricks', 'Haath'), s.tricks)}{!FREE_SEATS && stat(tr('Hands won', 'Pot jeete'), s.handsWon ?? 0)}{stat(tr('Best streak', 'Lagataar jeet'), s.bestStreak)}
+        {!ALONE && stat(tr('Tournaments', 'Tournament'), s.tourneyPlayed)}{!ALONE && stat(tr('Finals', 'Final'), s.tourneyFinals)}{stat(tr('Trophies', 'Trophy'), m.achievements.length)}
       </div>
       <div class="per-game">
         {GAME_INFO.map((g) => {
@@ -247,10 +250,10 @@ export function Profile() {
           return <div class="pg-row" key={g.id}><img src={photoOf(g.id)} alt="" /><b>{g.name}</b><span>{pg ? tr(`${pg.g} played, ${pg.w} won`, `${pg.g} khele, ${pg.w} jeete`) : tr('Not played yet', 'Abhi nahi khela')}</span></div>;
         })}
       </div>
-      {m.isGuest && <p class="small center">{tr('You are playing as a guest, and your progress is saved on this device. On CrazyGames, sign in to keep it on every device.', 'Tum guest ho, sab kuch isi phone ya computer pe save hai. CrazyGames pe sign in karoge toh har jagah milega.')}</p>}
+      {m.isGuest && !ALONE && <p class="small center">{tr('You are playing as a guest, and your progress is saved on this device. On CrazyGames, sign in to keep it on every device.', 'Tum guest ho, sab kuch isi phone ya computer pe save hai. CrazyGames pe sign in karoge toh har jagah milega.')}</p>}
       {pick && (
         <Modal title={tr('Who are you today?', 'Aaj tum kaun ho?')} onClose={() => setPick(false)} wide>
-          <div class="av-grid">{AVATAR_NAMES.map((n, i) => <button key={n} class={i === m.avatar ? 'on' : ''} onClick={async () => { await act('profile.avatar', { avatar: i }); setPick(false); }}><Avatar avatar={i} size={84} /><span>{n}</span></button>)}</div>
+          <div class="av-grid">{AVATAR_NAMES.map((n, i) => READY.includes(i) && <button key={n} class={i === m.avatar ? 'on' : ''} onClick={async () => { await act('profile.avatar', { avatar: i }); setPick(false); }}><Avatar avatar={i} size={84} /><span>{n}</span></button>)}</div>
         </Modal>
       )}
     </div>
@@ -271,10 +274,11 @@ export function Settings() {
       <div class="panel">
         <h3>{tr('Language', 'Bhasha')}</h3><LangPick />
         <h3>{tr('Speed of play', 'Khel ki raftaar')}</h3><SpeedPick />
+        <h3>{tr('Cards', 'Patte')}</h3><CardsPick />
       </div>
       <div class="panel">
         {row(tr('Sound effects', 'Khel ki awaaz'), st.sound, (v) => saveSettings({ sound: v }))}
-        {row(tr('Sounds of the place', 'Jagah ki awaaz'), st.music, (v) => saveSettings({ music: v }), tr('Birds, water, bells and city sounds', 'Chidiya, paani, ghanti aur sheher'))}
+        {!PORTAL && row(tr('Sounds of the place', 'Jagah ki awaaz'), st.music, (v) => saveSettings({ music: v }), tr('Birds, water, bells and city sounds', 'Chidiya, paani, ghanti aur sheher'))}
         {row(tr('One-tap play', 'Ek tap mein chaal'), st.oneTap, (v) => saveSettings({ oneTap: v }), tr('Off: tap a card once to lift it and again to play it', 'Band: pehla tap patta uthata hai, doosra khelta hai'))}
         {row(tr('Less motion', 'Kam hilna dulna'), st.reduceMotion, (v) => saveSettings({ reduceMotion: v }), tr('Cards jump to their place, the view stays still', 'Patte seedhe jagah pe, camera sthir'))}
       </div>
@@ -285,7 +289,8 @@ export function Settings() {
       </div>
       <div class="panel">
         <h3>Privacy</h3>
-        <p class="small">{tr('We store a random player ID, your chosen name and avatar, coins, game results and your network address, which helps us stop cheating. We do not collect an email or phone number. CrazyGames players who sign in are linked by their CrazyGames user ID.', 'Hum ek random player ID, tumhara chuna naam aur photo, coin, game ke result aur network address rakhte hain, taaki cheating rok sakein. Email ya phone number nahi lete. CrazyGames pe sign in kiya toh wahan ki user ID se judta hai.')}</p>
+        <p class="small">{ALONE ? tr('Your name, coins, results and settings stay on this device. The game itself sends nothing anywhere and asks for no email or phone number.', 'Tumhara naam, coin, result aur settings isi device pe rehte hain. Game khud kahin kuch nahi bhejta, na email maangta hai na phone number.') : tr('We store a random player ID, your chosen name and avatar, coins, game results and your network address, which helps us stop cheating. We do not collect an email or phone number. CrazyGames players who sign in are linked by their CrazyGames user ID.', 'Hum ek random player ID, tumhara chuna naam aur photo, coin, game ke result aur network address rakhte hain, taaki cheating rok sakein. Email ya phone number nahi lete. CrazyGames pe sign in kiya toh wahan ki user ID se judta hai.')}</p>
+        {!ALONE && platform.id === 'web' && <p class="small">{tr('We also count visits to this page: how long you play, which games, phone or computer, and which site you came from. The count has no names in it.', 'Is page pe hum yeh bhi ginte hain ki kitni der khele, kaunse game, phone ya computer, aur kis site se aaye. Is ginti mein kisi ka naam nahi hota.')}</p>}
       </div>
     </div>
   );
@@ -303,8 +308,8 @@ export function Rules() {
         <RulesBody board={BOARDS[game]} />
       </div>
       <div class="two">
-        <div class="panel"><h3>Coins</h3><p>{tr('Coin tables take an entry. What you can win depends on the game and is shown before you sit down. Coins are only for play and can never be bought, sold or cashed out.', 'Coin table pe entry lagti hai. Kitna jeet sakte ho woh baithne se pehle dikhta hai. Coin sirf khelne ke liye hain: na kharid sakte ho, na bech sakte ho, na paise mein badal sakte ho.')}</p></div>
-        <div class="panel"><h3>{tr('Fair play', 'Imaandari')}</h3><p>{tr('The server shuffles and rolls with a secret key, checks every move, and only ever sends you your own cards. When a game ends the key is shown, so your device can check that the shuffle was never changed. The shield button at the table does this.', 'Patte aur paasa server ek chhupi chaabi se milata hai, har chaal jaanchta hai, aur tumhe sirf tumhare patte bhejta hai. Game khatam hone pe chaabi dikh jaati hai, toh tumhara phone khud jaanch leta hai ki patte badle nahi gaye. Table pe dhaal wala button yahi karta hai.')}</p></div>
+        <div class="panel"><h3>Coins</h3><p>{FREE_SEATS ? tr('Every table is free. The first two places win coins, and coins buy new cards, tables and frames in the shop. They are only for play and can never be bought or sold.', 'Har table free hai. Pehle do number ko coin milte hain, jinse dukaan mein naye patte, table aur frame aate hain. Coin sirf khelne ke liye hain, kharide ya beche nahi ja sakte.') : tr('Coin tables take an entry. What you can win depends on the game and is shown before you sit down. Coins are only for play and can never be bought, sold or cashed out.', 'Coin table pe entry lagti hai. Kitna jeet sakte ho woh baithne se pehle dikhta hai. Coin sirf khelne ke liye hain: na kharid sakte ho, na bech sakte ho, na paise mein badal sakte ho.')}</p></div>
+        <div class="panel"><h3>{tr('Fair play', 'Imaandari')}</h3><p>{ALONE ? tr('Cards and dice come from the random numbers of your own device. The computer players see only their own cards, exactly like you.', 'Patte aur paasa tumhare device ke random number se aate hain. Computer khiladi sirf apne patte dekhte hain, bilkul tumhari tarah.') : tr('The server shuffles and rolls with a secret key, checks every move, and only ever sends you your own cards. When a game ends the key is shown, so your device can check that the shuffle was never changed. The shield button at the table does this.', 'Patte aur paasa server ek chhupi chaabi se milata hai, har chaal jaanchta hai, aur tumhe sirf tumhare patte bhejta hai. Game khatam hone pe chaabi dikh jaati hai, toh tumhara phone khud jaanch leta hai ki patte badle nahi gaye. Table pe dhaal wala button yahi karta hai.')}</p></div>
       </div>
     </div>
   );

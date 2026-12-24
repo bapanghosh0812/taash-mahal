@@ -1,7 +1,8 @@
+import type { ComponentChildren } from 'preact';
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { BoardDef, BoardProps } from './types';
-import { fromDeck, heldCards, isDeal, layHand, useHand } from './three';
+import { fromDeck, heldCards, isDeal, layHand, trickGap, useHand } from './three';
 import { Pin, usePieces } from '../three/host';
 import type { Piece } from '../three/pieces';
 import { TRICK } from './callbreak';
@@ -64,16 +65,16 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
   // cards come round four at a time, as the game is dealt: four before the bidding and four after the trump is set
   const late = (i: number, s: number) => (deal ? (order(s) * 4 + i) * .05 : (order(s) * 4 + i - 4) * .05); const fresh = (i: number) => deal || (more && i >= 4);
   for (let s = 0; s < 4; s++) if (s !== t.you && v.sittingOut !== s) P.push(...heldCards({ seat: s, rel: rel(s), n: v.counts[s] - (v.seventh && v.bidder === s ? 1 : 0), key }).map((c, i) => (fresh(i) ? { ...c, from: fromDeck(), delay: late(i, s) } as Piece : c)));
-  // tricks won lie crossed beside each team
-  for (const team of [0, 1]) { const r = team === my ? 0 : 1; const p = PILE[r]; for (let j = 0; j < v.tricksWon[team]; j++) P.push({ t: 'card', k: `w${v.deal}-${team}-${j}`, c: -1, at: { on: 'table', x: p.x, z: p.z, y: .006 + j * .011, yaw: p.r + (j % 2 ? 90 : 0) + ((j * 37) % 9) - 4, up: false, s: .56 * (geo.tall ? 1.2 : 1) }, exit: fromDeck(), dur: .3 }); }
+  // tricks won lie crossed beside each team (on a phone the score line under the top bar is enough)
+  if (!geo.phone) for (const team of [0, 1]) { const r = team === my ? 0 : 1; const p = PILE[r]; for (let j = 0; j < v.tricksWon[team]; j++) P.push({ t: 'card', k: `w${v.deal}-${team}-${j}`, c: -1, at: { on: 'table', x: p.x, z: p.z, y: .006 + j * .011, yaw: p.r + (j % 2 ? 90 : 0) + ((j * 37) % 9) - 4, up: false, s: .56 * (geo.tall ? 1.2 : 1) }, exit: fromDeck(), dur: .3 }); }
   const need = v.single !== null ? 3 : 4; const full = v.trick.length >= need && !!v.lastTrick; const done = useLate(`${v.deal}-${v.tricksWon[0] + v.tricksWon[1]}`, full, 620); const w = done && full ? v.lastTrick!.winner : -1; const lw = full ? v.lastTrick!.winner : -1; const wp = lw >= 0 ? PILE[teamOf(lw) === my ? 0 : 1] : null;
-  const spotOf = (seat: number) => { const p = TRICK[rel(seat)]; return { x: p.x * (geo.tall ? .98 : 1), z: p.z * (geo.tall ? 1.12 : 1) - .02 }; };
-  v.trick.forEach((tc, i) => { const p = TRICK[rel(tc.seat)]; const cut = v.trumpRevealed && v.trump !== null && suitOf(tc.card) === v.trump && suitOf(v.trick[0].card) !== v.trump; P.push({ t: 'card', k: `c${v.deal}-${tc.card}`, c: tc.card, at: { on: 'table', x: p.x * (geo.tall ? .98 : 1), z: p.z * (geo.tall ? 1.12 : 1) - .02, y: i * .005, yaw: p.r + ((tc.card * 37) % 9) - 4, s: geo.cs, up: true, prop: 9 }, from: { on: 'seat', seat: rel(tc.seat) }, exit: wp ? { on: 'table', x: wp.x, z: wp.z, y: .09, up: false, s: .56, yaw: wp.r } : fromDeck(), delay: 0, dur: .34, glow: w >= 0 ? (tc.seat === w ? 1 : 0) : tc.seat === front ? .6 : cut ? .5 : 0, dim: w >= 0 && tc.seat !== w ? .5 : 0 }); });
+  const spotOf = (seat: number) => { const p = TRICK[rel(seat)]; return { x: p.x * trickGap(geo).x, z: p.z * trickGap(geo).z - .02 }; };
+  v.trick.forEach((tc, i) => { const p = TRICK[rel(tc.seat)]; const cut = v.trumpRevealed && v.trump !== null && suitOf(tc.card) === v.trump && suitOf(v.trick[0].card) !== v.trump; P.push({ t: 'card', k: `c${v.deal}-${tc.card}`, c: tc.card, at: { on: 'table', x: p.x * trickGap(geo).x, z: p.z * trickGap(geo).z - .02, y: i * .005, yaw: p.r + ((tc.card * 37) % 9) - 4, s: geo.cs, up: true, prop: 9 }, from: { on: 'seat', seat: rel(tc.seat) }, exit: wp ? { on: 'table', x: wp.x, z: wp.z, y: .09, up: false, s: .56, yaw: wp.r } : fromDeck(), delay: 0, dur: .34, glow: w >= 0 ? (tc.seat === w ? 1 : 0) : tc.seat === front ? .6 : cut ? .5 : 0, dim: w >= 0 && tc.seat !== w ? .5 : 0 }); });
   // the trump card, a two of the suit as players use at home: face down beside the bidder until someone asks for it
-  const setAside = v.bidder !== null && v.trumpSet && v.single === null && v.phase !== 'bidding' && v.phase !== 'trump'; const shown = (v.trumpRevealed || v.phase === 'dealEnd') && v.trump !== null; const tp = v.bidder !== null ? TRUMP_AT[rel(v.bidder)] : null; const k = geo.tall ? { x: .92, z: 1.06 } : { x: 1, z: 1 };
-  if (setAside && tp) P.push({ t: 'card', k: `tr${v.deal}`, c: shown ? makeCard(v.trump as Suit, 2) : -1, at: { on: 'table', x: tp.x * k.x, z: tp.z * k.z, y: .003, yaw: tp.r, s: .78 * geo.cs, up: shown }, from: { on: 'seat', seat: rel(v.bidder!) }, exit: fromDeck(), dur: .5 });
+  const setAside = v.bidder !== null && v.trumpSet && v.single === null && v.phase !== 'bidding' && v.phase !== 'trump'; const shown = (v.trumpRevealed || v.phase === 'dealEnd') && v.trump !== null; const tp = v.bidder !== null ? TRUMP_AT[rel(v.bidder)] : null; const k = geo.phone ? { x: 1.12, z: 1.12 } : geo.tall ? { x: .92, z: 1.06 } : { x: 1, z: 1 };
+  if (setAside && tp) P.push({ t: 'card', k: `tr${v.deal}`, c: shown ? makeCard(v.trump as Suit, 2) : -1, at: { on: 'table', x: tp.x * k.x, z: tp.z * k.z, y: .003, yaw: tp.r, s: (geo.phone ? .56 : .78) * geo.cs, up: shown }, from: { on: 'seat', seat: rel(v.bidder!) }, exit: fromDeck(), dur: .5 });
   // the score is kept the old way: a six covered by another card, one pip opened for each game point
-  for (const team of [0, 1]) { const us = team === my; const gp = v.gamePoints[team]; const n = Math.min(6, Math.abs(gp)); const { x, z, r: y } = SIX[us ? 0 : 1]; const c6 = makeCard((gp < 0 ? (us ? 0 : 2) : us ? 1 : 3) as Suit, 6); const s = .60 * (geo.tall ? 1.2 : 1); const sh = SHOW[n]; P.push({ t: 'card', k: `s6-${team}-${gp < 0 ? 'b' : 'r'}`, c: c6, at: { on: 'table', x: x * k.x, z: z * k.z, y: .002, yaw: y, s, up: true } }, { t: 'card', k: `s0-${team}`, c: -1, at: { on: 'table', x: x * k.x + sh.x * s, z: z * k.z + sh.z * s, y: .005, yaw: y + sh.r, s, up: false }, dur: .6 }); }
+  if (!geo.phone) for (const team of [0, 1]) { const us = team === my; const gp = v.gamePoints[team]; const n = Math.min(6, Math.abs(gp)); const { x, z, r: y } = SIX[us ? 0 : 1]; const c6 = makeCard((gp < 0 ? (us ? 0 : 2) : us ? 1 : 3) as Suit, 6); const s = .60 * (geo.tall ? 1.2 : 1); const sh = SHOW[n]; P.push({ t: 'card', k: `s6-${team}-${gp < 0 ? 'b' : 'r'}`, c: c6, at: { on: 'table', x: x * k.x, z: z * k.z, y: .002, yaw: y, s, up: true } }, { t: 'card', k: `s0-${team}`, c: -1, at: { on: 'table', x: x * k.x + sh.x * s, z: z * k.z + sh.z * s, y: .005, yaw: y + sh.r, s, up: false }, dur: .6 }); }
   const mine = `c${v.deal}-`; const seven = v.seventh && v.bidder === t.you;
   const laid = layHand({ W: geo.W, H: geo.H, lift: lift !== null ? mine + lift : null, cards: hand.map((c, i) => ({ k: mine + c, c, dim: (playing && !legal.has(c)) || v.sittingOut === t.you ? .55 : 0, ...lit(c, playing && advice.value?.card === c, on('twentynine', 'boss') && tnSure(v, c)), tap: () => tap(c), from: fromDeck(), delay: deal ? late(i, t.you) : more ? late(4 + (i % 4), t.you) : 0 })) }); P.push(...laid);
   usePieces(P);
@@ -82,7 +83,7 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
   if (v.trump !== null && shown) tl = <>{tr('Trump', 'Trump')}: <SuitIcon s={v.trump} size={17} /> {suitCap(v.trump)}</>; else if (v.trump !== null && v.bidder === t.you) tl = <><SuitIcon s={v.trump} size={17} /> {tr('Your secret trump', 'Tumhara chhupa trump')}</>; else tl = v.bySeventh ? tr('Seventh card is trump', 'Saatvan patta trump') : tr('Hidden trump', 'Chhupa trump');
   return (
     <>
-      <Tally t={t} />
+      <Tally t={t} trump={setAside && geo.phone && !geo.tall && !seven ? tl : null} />
       {on('twentynine', 'pts') && <OnCards laid={laid} mark={(c) => points29(c) || null} />}
       {on('twentynine', 'boss') && <OnCards laid={laid} low mark={(c) => (tnSure(v, c) ? <Icon name="star" size={13} /> : null)} />}
       {v.phase === 'bidding' && (
@@ -92,8 +93,8 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
       )}
       {v.phase === 'trump' && v.bidder !== t.you && <Pin at={{ on: 'table', x: 0, z: -.06 }} ay={.5} class="cloth-note"><b>{v.bid}</b><span>{tr(`${nameOf(t, v.bidder!)} is choosing the trump`, `${nameOf(t, v.bidder!)} ki baari: trump chunna`)}</span></Pin>}
       {v.phase === 'declare' && v.turn >= 0 && e.k !== 'single' && <Pin at={{ on: 'table', x: 0, z: -.06 }} ay={.5} class="cloth-note"><b>{tr('Single or Double?', 'Single ya Double?')}</b><span>{v.doubled ? tr(`${nameOf(t, v.doubledBy!)} doubled, ${nm(t, v.bidder!)} may redouble`, `${ne(t, v.doubledBy!)} double kiya, ab ${nm(t, v.bidder!)} chahe toh redouble`) : tr(`${nameOf(t, v.turn)} ${v.turn === t.you ? 'decide' : 'decides'}`, `${v.turn === t.you ? 'tum bolo' : `${nameOf(t, v.turn)} ki baari`}`)}</span></Pin>}
-      {setAside && tp && <Pin at={{ on: 'table', x: tp.x * k.x, z: tp.z * k.z }} ay={geo.low ? 1 : 0} dy={geo.tall ? 24 : geo.low ? -20 : 28} class={'tiny-note' + (shown ? ' win' : '')} key={`tl${v.deal}${shown}`}><b>{seven && !shown ? tr('Your seventh card', 'Tumhara saatvan patta') : tl}</b></Pin>}
-      {w >= 0 && !showSummary && v.trick.map((x) => { const q = spotOf(x.seat), n = points29(x.card); return x.seat === w ? <Flag at={{ on: 'table', ...q, y: .06 }} dy={geo.tall ? -34 : -40} key={`f${x.seat}`}>{tr('Highest', 'Sabse bada')}{n ? `, ${n}` : ''}</Flag> : n ? <Pin at={{ on: 'table', ...q, y: .04 }} ay={.5} class="pt-tag" key={`p${x.seat}`}><b>+{n}</b></Pin> : null; })}
+      {setAside && tp && (seven || !geo.phone || geo.tall) && <Pin at={{ on: 'table', x: tp.x * k.x, z: tp.z * k.z }} ay={geo.low || (!geo.tall && geo.H < 760) ? 1 : 0} dy={geo.phone && tp.z < -.5 ? -30 : geo.tall ? 24 : geo.low || geo.H < 760 ? -22 : 28} class={'tiny-note' + (shown ? ' win' : '')} key={`tl${v.deal}${shown}`}><b>{seven && !shown ? tr('Your seventh card', 'Tumhara saatvan patta') : tl}</b></Pin>}
+      {w >= 0 && !showSummary && v.trick.map((x) => { const q = spotOf(x.seat), n = points29(x.card); return x.seat === w ? <Flag at={{ on: 'table', ...q, y: .06 }} dy={geo.phone && geo.tall ? -44 : geo.tall ? -34 : -40} key={`f${x.seat}`}>{tr('Highest', 'Sabse bada')}{n ? `, ${n}` : ''}</Flag> : n ? <Pin at={{ on: 'table', ...q, y: .04 }} ay={.5} class="pt-tag" key={`p${x.seat}`}><b>+{n}</b></Pin> : null; })}
       {(e.k === 'single' || e.k === 'double' || e.k === 'redouble' || e.k === 'pair') && <Pin at={{ on: 'table', x: callAt.x, z: callAt.z, y: .35 }} class="callout" key={t.seq}><b>{e.k === 'pair' ? tr(`Pair! Target is now ${e.target}`, `Jodi! Ab ${e.target} chahiye`) : e.k === 'single' ? 'Single!' : e.k === 'double' ? 'Double!' : 'Redouble!'}</b></Pin>}
       {e.k === 'reveal' && v.trump !== null && <Pin at={{ on: 'table', x: 0, z: 0, y: .5 }} class="callout" key={t.seq}><b>{tr(`Trump is ${suits(v.trump)}`, `Trump hai ${suits(v.trump)}`)}</b></Pin>}
       {e.k === 'trump' && e.voided && <VoidBanner t={t} />}
@@ -105,7 +106,7 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
 const SHOW = [{ x: 0, z: 0, r: 0 }, { x: .13, z: .10, r: 24 }, { x: 0, z: .125, r: 0 }, { x: .12, z: .17, r: 20 }, { x: 0, z: .235, r: 0 }, { x: .11, z: .29, r: 17 }, { x: 0, z: .36, r: 0 }];
 
 /** The two teams' scores: card points this deal against what they need, and game points out of six. */
-function Tally({ t }: { t: TableView }) {
+function Tally({ t, trump }: { t: TableView; trump?: ComponentChildren }) {
   const v = g(t); const my = teamOf(t.you); const bidTeam = v.bidder !== null && v.phase !== 'bidding' && v.single === null ? teamOf(v.bidder) : null;
   const row = (tm: number) => {
     const need = bidTeam === null ? null : bidTeam === tm ? v.target : DEAL_POINTS + 1 - v.target; const got = v.points[tm], gp = v.gamePoints[tm]; const solo = v.single !== null && teamOf(v.single) === tm;
@@ -117,7 +118,7 @@ function Tally({ t }: { t: TableView }) {
       </div>
     );
   };
-  return <div class="tally board">{row(my)}{row(1 - my)}{v.doubled > 0 && <div class="ty-x">{v.doubled === 2 ? tr('Redoubled: this deal counts four times', 'Redouble: yeh deal 4 guna ginegi') : tr('Doubled: this deal counts twice', 'Double: yeh deal 2 guna ginegi')}</div>}</div>;
+  return <div class="tally board">{row(my)}{row(1 - my)}{trump && <div class="ty-tr">{trump}</div>}{v.doubled > 0 && <div class="ty-x">{v.doubled === 2 ? tr('Redoubled: this deal counts four times', 'Redouble: yeh deal 4 guna ginegi') : tr('Doubled: this deal counts twice', 'Double: yeh deal 2 guna ginegi')}</div>}</div>;
 }
 
 /** A hand without a single trump card cancels the deal: say who and what, then the cards are shuffled again. */
@@ -394,12 +395,13 @@ export const twentynineBoard: BoardDef = {
     return { card: c, text: !v.trick.length ? tr(<>Start with <K c={c} /></>, <><K c={c} /> se shuru karo</>) : wins ? tr(<><K c={c} /> takes the lead</>, <><K c={c} /> se tum aage</>) : partner && points29(c) ? tr(<>Your partner is winning: give the points of <K c={c} /></>, <>Partner jeet raha hai: <K c={c} /> ke point usi ko do</>) : tr(<>You cannot win this one: give <K c={c} /></>, <>Yeh haath nahi milega: <K c={c} /> de do</>) };
   },
   review: { label: () => tr('Last trick', 'Pichhla haath'), allowed: (t) => g(t).phase === 'playing' && !!g(t).lastTrick, Panel: LastTrick },
-  seatNote: (t, s) => {
-    const v = g(t); const mate = nameOf(t, (s + 2) % 4); const rel = s === t.you ? tr(`With ${mate}`, `${mate} ke saath`) : (s + 2) % 4 === t.you ? 'Partner' : tr('Opponent', 'Doosri team'); let status: string | null = null;
+  seatNote: (t, s, short) => {
+    const v = g(t); const mate = nameOf(t, (s + 2) % 4); const rel = s === t.you ? (short ? '' : tr(`With ${mate}`, `${mate} ke saath`)) : (s + 2) % 4 === t.you ? 'Partner' : short ? '' : tr('Opponent', 'Doosri team'); let status: string | null = null;
     if (v.phase === 'bidding') status = v.passed[s] ? 'Pass' : v.bids[s] !== null ? tr(`Bid ${v.bids[s]}`, `${v.bids[s]} bola`) : v.turn === s ? tr('Bidding', 'Bolna hai') : null;
     else if (v.sittingOut === s) status = tr('Sits out', 'Baitha'); else if (v.single === s) status = 'Single'; else if (v.phase === 'declare' && v.turn === s) status = tr('Deciding', 'Soch vichar');
     else if (v.bidder === s) status = tr(`Bid ${v.bid}`, `Boli ${v.bid}`) + (v.doubled === 2 ? ' ×4' : v.doubled === 1 ? ' ×2' : '');
-    return <><i class={'tdot ' + (teamOf(s) === teamOf(t.you) ? 'us' : 'them')} />{status ? <span class="rl">{rel}, </span> : rel}{status && <b>{status}</b>}</>;
+    if (short && s === t.you && !status) return null;
+    return <><i class={'tdot ' + (teamOf(s) === teamOf(t.you) ? 'us' : 'them')} />{status ? (short ? null : <span class="rl">{rel}, </span>) : rel}{status && <b>{status}</b>}</>;
   },
   react: (t, _prev, s, rel) => {
     const e = t.ev; const d = typeof e.seat === 'number' ? s.dolls[rel(e.seat)] : null; const mid = s.world({ on: 'table', x: 0, z: 0 });

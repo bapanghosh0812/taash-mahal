@@ -5,12 +5,15 @@ import * as THREE from 'three';
 import { Stage, warm, type Quality } from './stage';
 import type { At, Piece } from './pieces';
 import { settings } from '../store';
+import { phoneOf, view } from './view';
 
 /** Joins the 3D stage and the flat interface: one canvas behind the app, HTML pinned to points of the scene. */
 export const stage = signal<Stage | null>(null);
 export const stageError = signal('');
 if (import.meta.env.DEV || import.meta.env.VITE_TEST) { (globalThis as any).tm = { stage }; void import('../store').then((q) => { (globalThis as any).tmGo = (v: any) => { q.screen.value = v; }; (globalThis as any).tm.store = q; }); }
-export const box = signal({ W: innerWidth, H: innerHeight, tall: innerWidth / innerHeight < .8, low: innerHeight < 480 });
+const finger = matchMedia('(pointer: coarse)').matches;
+const shape = (W: number, H: number) => { const phone = phoneOf(W, H, finger); view.phone = phone; document.documentElement.classList.toggle('ph', phone); return { W, H, tall: W / H < .8, low: H < 480, phone }; };
+export const box = signal(shape(innerWidth, innerHeight));
 
 export interface DropInfo { piece: Piece; target: Piece | null; x: number; y: number }
 export interface Input { onDrop?: (d: DropInfo) => void; onDrag?: (d: DropInfo) => void; onEmpty?: () => void; dragKeys?: (p: Piece) => string[]; dragHeight?: number }
@@ -26,8 +29,8 @@ export function StageHost(): JSX.Element {
   useEffect(() => {
     const c = cv.current!; let s: Stage;
     try { const q = settings.value.quality; s = new Stage(c, q === 'auto' ? guess() : q); s.auto = q === 'auto'; } catch (e) { console.warn(e); stageError.value = 'This device could not open the 3D view. Turn on hardware acceleration (WebGL) in the browser, or try another browser.'; return; }
-    s.reduce = settings.value.reduceMotion;
-    const fit = () => { s.resize(); const W = s.W, H = s.H; if (W !== box.value.W || H !== box.value.H) box.value = { W, H, tall: W / H < .8, low: H < 480 }; }; fit();
+    s.reduce = settings.value.reduceMotion; const light = () => s.setCardLight(settings.value.cards === 'bright' ? 1.7 : settings.value.cards === 'dark' ? 1.6 : 1.05); light();
+    const fit = () => { const r = c.parentElement!.getBoundingClientRect(); shape(Math.round(r.width || innerWidth), Math.round(r.height || innerHeight)); s.resize(); const W = s.W, H = s.H; if (W !== box.value.W || H !== box.value.H) box.value = shape(W, H); }; fit();
     const ro = new ResizeObserver(fit); ro.observe(c.parentElement!); void warm().then(() => { stage.value = s; s.start(); });
     /* pointer: tap, hover, drag */
     let down: { id: number; x: number; y: number; p: Piece | null; on: boolean; touch: boolean } | null = null; const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
@@ -44,7 +47,7 @@ export function StageHost(): JSX.Element {
       if (e.type === 'pointercancel') return; if (Math.hypot(x - d.x, y - d.y) > 24) return; if (d.p?.tap) d.p.tap(); else if (!d.p) input.onEmpty?.();
     };
     c.addEventListener('pointerdown', pd); c.addEventListener('pointermove', pm); c.addEventListener('pointerup', pu); c.addEventListener('pointercancel', pu); c.addEventListener('pointerleave', () => { if (!down) s.pieces.hover = null; });
-    const stop = settings.subscribe((v) => { s.reduce = v.reduceMotion; });
+    const stop = settings.subscribe((v) => { s.reduce = v.reduceMotion; light(); });
     return () => { ro.disconnect(); stop(); s.stop(); };
   }, []);
   return <div class="stage-host" aria-hidden="true"><canvas ref={cv} /></div>;

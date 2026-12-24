@@ -1,0 +1,241 @@
+/* ================= RUMMY ================= */
+
+.game-rummy {
+  --rm-gap: 14px;
+  --rm-side: min(272px, 22vw);
+  --rm-avail: calc(100vw - 2 * var(--rm-side));
+}
+
+/* ---------- felt: closed deck, wild joker, open pile ---------- */
+.game-rummy .rm-deck, .game-rummy .rm-open { position: absolute; top: 47%; width: 0; height: 0; z-index: 3; }
+.game-rummy .rm-deck { left: 42%; }
+.game-rummy .rm-open { left: 60%; }
+
+.game-rummy .rm-wildcard .pc { left: calc(var(--fcw) * -0.62); top: 0; --rot: 90deg; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.5)) brightness(0.97); }
+.game-rummy .rm-back.on-felt {
+  transform: translate(calc(-50% + var(--o, 0) * 0.8px), calc(-50% - var(--o, 0) * 1.6px));
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55));
+}
+.game-rummy .rm-back.rm-top { filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5)); }
+.game-rummy .rm-stock.can, .game-rummy .rm-open.can { cursor: pointer; }
+.game-rummy .rm-stock.can .rm-top,
+.game-rummy .rm-open.can .rm-open-top {
+  filter: drop-shadow(0 0 9px rgba(255, 220, 130, 0.95)) drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5));
+  animation: rm-breathe 1.6s ease-in-out infinite;
+}
+@keyframes rm-breathe { 50% { filter: drop-shadow(0 0 3px rgba(255, 220, 130, 0.5)) drop-shadow(0 6px 5px rgba(0, 0, 0, 0.5)); } }
+
+.game-rummy .rm-slot {
+  position: absolute; left: 0; top: 0; width: calc(var(--fcw) * 1.08); height: calc(var(--fcw) * 1.5); transform: translate(-50%, -50%);
+  border-radius: 10px; border: 1.5px dashed rgba(255, 236, 190, 0.28); background: rgba(0, 0, 0, 0.12);
+}
+.game-rummy .rm-open .pc.on-felt { left: calc(var(--d, 0) * var(--fcw) * 0.16); top: 0; }
+.game-rummy .rm-pile-tag {
+  position: absolute; left: 0; top: calc(var(--fcw) * 0.88); transform: translateX(-50%); white-space: nowrap;
+  font-size: 0.74rem; color: rgba(255, 240, 210, 0.62); letter-spacing: 0.01em;
+}
+.game-rummy .rm-pile-tag b { color: rgba(255, 230, 170, 0.9); font-weight: 700; margin-left: 3px; }
+.game-rummy .rm-wild-tag {
+  position: absolute; left: 42%; top: calc(47% - var(--fcw) * 1.25); transform: translate(-50%, -50%); white-space: nowrap; z-index: 3;
+  padding: 3px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; color: #2a1a03;
+  background: linear-gradient(180deg, #fff1c6, #e8c574 60%, #b88a36); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.game-rummy .rm-last { top: 76%; color: rgba(255, 240, 210, 0.72); animation: fade 0.4s; }
+
+/* ---------- a card (standard face or printed joker) ---------- */
+.game-rummy .rm-pc { user-select: none; -webkit-user-select: none; }
+.game-rummy .rm-art { width: 100%; height: 100%; }
+.game-rummy .rm-back svg { width: 100%; height: 100%; display: block; }
+.game-rummy .rm-art svg { width: 100%; height: 100%; display: block; }
+.game-rummy .rm-wild-mark {
+  position: absolute; left: 3%; top: 31%; width: min(20px, calc(var(--cw) * 0.24)); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff3c9, #e8c574 55%, #9a6a20); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px #7a5418;
+}
+.game-rummy .rm-wild-mark svg { width: 72%; height: 72%; fill: #7a1430; }
+.game-rummy .pc.on-felt .rm-wild-mark, .game-rummy .rm-mini .rm-wild-mark { width: 28%; }
+.game-rummy .rm-tag-mark {
+  position: absolute; left: 2px; bottom: 4px; padding: 1px 5px; border-radius: 6px; font-style: normal; font-size: 0.6rem; font-weight: 700;
+  background: #127a72; color: #e4fff2; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------- your hand: groups of overlapping cards ---------- */
+.game-rummy .rm-hand {
+  --step: max(14px, min(calc(var(--cw) * 0.6), calc((var(--rm-avail) - var(--cw) - (var(--ng) - 1) * var(--rm-gap)) / max(1, var(--n) - 1))));
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+  display: flex; align-items: flex-end; z-index: 2;
+}
+.game-rummy .rm-grp { position: relative; display: flex; flex-direction: column; align-items: center; }
+.game-rummy .rm-grp + .rm-grp { margin-left: calc(var(--rm-gap) + var(--step) - var(--cw)); }
+.game-rummy .rm-cards { display: flex; align-items: flex-end; border-radius: 10px; transition: box-shadow 0.15s; }
+.game-rummy .rm-hc + .rm-hc { margin-left: calc(var(--step) - var(--cw)); }
+.game-rummy .rm-hc {
+  flex: none; cursor: grab; touch-action: none;
+  transition: transform 0.16s cubic-bezier(.2,.8,.2,1), filter 0.2s, opacity 0.15s;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55));
+}
+.game-rummy .rm-hc:hover { transform: translateY(-6px); }
+.game-rummy .rm-hc.sel { transform: translateY(calc(var(--cw) * -0.24)); filter: drop-shadow(0 0 10px rgba(255, 220, 130, 0.95)) drop-shadow(0 10px 10px rgba(0, 0, 0, 0.5)); }
+.game-rummy .rm-hc.took { box-shadow: 0 0 0 2px #2bb6a6; border-radius: calc(var(--cw) * 0.07); }
+.game-rummy .rm-hc.ghosted { opacity: 0.35; }
+.game-rummy .rm-grp.over .rm-cards { box-shadow: 0 0 0 2px rgba(255, 220, 130, 0.85), 0 0 20px rgba(255, 220, 130, 0.45); }
+.game-rummy .rm-newgrp {
+  margin-left: var(--rm-gap) !important; width: calc(var(--cw) * 0.9); height: var(--ch); border-radius: 10px; justify-content: center;
+  border: 2px dashed rgba(255, 230, 170, 0.5); background: rgba(0, 0, 0, 0.3); color: var(--gold); font-size: 0.75rem; font-weight: 700; text-align: center;
+}
+.game-rummy .rm-newgrp.over { border-color: var(--gold); background: rgba(232, 197, 116, 0.18); }
+
+.game-rummy .rm-glabel {
+  position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; line-height: 1.45;
+  background: rgba(8, 10, 31, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--muted);
+}
+.game-rummy .rm-glabel em { font-style: normal; color: #ffb3c0; font-weight: 800; }
+.game-rummy .rm-glabel.pure { color: #08261f; background: linear-gradient(180deg, #a6f0d9, #2bb39b); border-color: #c8fff0; }
+.game-rummy .rm-glabel.ok { color: #2a1a03; background: linear-gradient(180deg, #fff1c6, #e8c574); border-color: #fff1c6; }
+.game-rummy .rm-glabel.half { color: #f6ecd6; border-color: rgba(232, 197, 116, 0.6); }
+.game-rummy .rm-glabel.none { color: #ffc2cd; border-color: rgba(163, 23, 60, 0.7); background: rgba(70, 8, 24, 0.85); }
+.game-rummy .rm-glabel.target { color: #2a1a03; background: var(--leaf); border-color: #fff1c6; cursor: pointer; padding: 4px 11px; min-height: 26px; }
+.game-rummy .rm-glabel .ic { width: 13px; height: 13px; }
+.game-rummy .rm-glabel .sh { display: none; }
+.game-rummy .rm-glabel.tiny .lg { display: none; }
+.game-rummy .rm-glabel.tiny { padding: 1px 7px; }
+.game-rummy .rm-glabel.target.tiny { padding: 4px 8px; }
+
+/* the cards following your finger while you drag */
+.rm-ghost { position: fixed; z-index: 80; pointer-events: none; transform: translate(-50%, -60%); }
+.rm-ghost .pc { position: absolute; left: calc(var(--i) * 16px); top: 0; width: var(--cw); height: calc(var(--cw) * 1.4); transform: rotate(calc(var(--i) * 3deg - 3deg)); filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.55)); }
+.rm-ghost span {
+  position: absolute; left: 0; top: calc(var(--cw) * 1.5); white-space: nowrap; padding: 4px 10px; border-radius: 999px;
+  background: var(--leaf); color: #2a1a03; font-weight: 800; font-size: 0.8rem;
+}
+.rm-ghost .rm-art svg { width: 100%; height: 100%; display: block; }
+.rm-ghost .rm-wild-mark { display: none; }
+
+/* ---------- tools (left) and turn actions (right) ---------- */
+.game-rummy .rm-tools {
+  position: absolute; left: 16px; bottom: 14px; width: calc(var(--rm-side) - 32px); display: flex; flex-direction: column; gap: 8px; z-index: 3;
+}
+.game-rummy .rm-points {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  padding: 7px 12px; border-radius: 14px; background: linear-gradient(180deg, rgba(24, 30, 80, 0.92), rgba(9, 11, 32, 0.92));
+  border: 1px solid rgba(232, 197, 116, 0.4); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+.game-rummy .rm-points span { grid-column: 1; grid-row: 1; font-size: 0.72rem; color: var(--muted); }
+.game-rummy .rm-points b { grid-column: 1; grid-row: 2; font-family: Cinzel, serif; font-size: 1.5rem; line-height: 1; color: var(--gold); }
+.game-rummy .rm-points small { grid-column: 2; grid-row: 1 / span 2; font-size: 0.8rem; color: #ffc2cd; line-height: 1.25; }
+.game-rummy .rm-points small.ok { color: #8ff0d3; }
+.game-rummy .rm-tool-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-rummy .rm-tool {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-weight: 700; font-size: 0.85rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05)); border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--ink); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.game-rummy .rm-tool:hover { border-color: var(--gold); }
+.game-rummy .rm-tool svg { width: 18px; height: 18px; flex: none; }
+.game-rummy .rm-tool > svg:not(.ic) { fill: var(--gold); }
+.game-rummy .rm-tools.out .rm-tool-row { opacity: 0.6; }
+
+.game-rummy .rm-acts {
+  position: absolute; right: 16px; bottom: 14px; width: calc(var(--rm-side) - 32px); z-index: 3;
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+}
+.game-rummy .rm-acts .act-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.game-rummy .rm-suit { width: 0.95em; height: 0.95em; fill: currentColor; margin-left: 1px; }
+.game-rummy .rm-wait {
+  align-self: flex-end; padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; color: var(--muted);
+  background: rgba(8, 10, 31, 0.7); border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.game-rummy .rm-ask { width: min(440px, 92vw); bottom: calc(100% + 40px); }
+.game-rummy .rm-ask p { margin: 0 0 12px; font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+
+/* ---------- shown hands (wrong show, end of the deal) ---------- */
+.game-rummy .rm-show {
+  position: fixed; z-index: 28; top: 62px; left: 50%; transform: translateX(-50%); width: min(780px, 95vw);
+  max-height: calc(100vh - var(--ch) - 130px); display: flex; flex-direction: column;
+  border-radius: 20px; background: linear-gradient(180deg, rgba(24, 30, 80, 0.97), rgba(8, 10, 30, 0.98));
+  border: 1px solid rgba(232, 197, 116, 0.55); box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65); animation: pop 0.3s ease;
+  --cw: clamp(40px, min(4.2vw, 7vh), 62px);
+}
+.game-rummy .rm-show-head { display: flex; align-items: center; padding: 12px 14px 6px 18px; }
+.game-rummy .rm-show-title { font-family: Cinzel, serif; font-weight: 700; color: var(--gold); font-size: 1.05rem; flex: 1; }
+.game-rummy .rm-show-x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass2); color: var(--ink); }
+.game-rummy .rm-show-body { overflow: auto; padding: 4px 14px 14px; display: grid; gap: 8px; }
+.game-rummy .rm-show-foot { padding: 0 18px 14px; font-size: 0.8rem; color: var(--muted); }
+.game-rummy .rm-show-row { display: flex; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 14px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.06); }
+.game-rummy .rm-show-row.won { border-color: rgba(232, 197, 116, 0.65); background: rgba(232, 197, 116, 0.08); }
+.game-rummy .rm-show-row.me .rm-show-who b { color: var(--gold); }
+.game-rummy .rm-show-who { width: 98px; flex: none; display: flex; flex-direction: column; gap: 1px; }
+.game-rummy .rm-show-who b { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-rummy .rm-show-who span { font-size: 0.72rem; color: var(--muted); }
+.game-rummy .rm-show-who em { font-style: normal; font-family: Cinzel, serif; font-weight: 700; font-size: 1.2rem; color: var(--ink); }
+.game-rummy .rm-show-who em small { font-family: Outfit, sans-serif; font-size: 0.7rem; color: var(--muted); }
+.game-rummy .rm-show-cards { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-start; }
+.game-rummy .rm-show-grp { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.game-rummy .rm-show-mini { display: flex; }
+.game-rummy .rm-mini { width: var(--cw); height: calc(var(--cw) * 1.4); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.game-rummy .rm-mini + .rm-mini { margin-left: calc(var(--cw) * -0.56); }
+.game-rummy .rm-kind { font-size: 0.66rem; font-weight: 700; padding: 0 7px; border-radius: 999px; line-height: 1.6; background: rgba(255, 255, 255, 0.08); color: var(--muted); white-space: nowrap; }
+.game-rummy .rm-kind.pure { background: #2bb39b; color: #062019; }
+.game-rummy .rm-kind.seq, .game-rummy .rm-kind.set { background: #e8c574; color: #2a1a03; }
+.game-rummy .rm-kind.none { background: rgba(163, 23, 60, 0.85); color: #ffe3e8; }
+.game-rummy .rm-show-none { font-size: 0.85rem; color: var(--muted); }
+.game-rummy .rm-show-pill {
+  position: fixed; z-index: 28; top: 64px; left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 18px; border-radius: 999px;
+  background: rgba(8, 10, 31, 0.9); border: 1px solid rgba(232, 197, 116, 0.55); color: var(--gold); font-weight: 700;
+}
+.game-rummy table.score tr.me td { color: var(--gold); }
+
+/* ---------- phones held upright: tools and actions sit above the hand ---------- */
+@media (max-aspect-ratio: 4/5) {
+  .game-rummy { --rm-gap: 8px; --rm-avail: calc(100vw - 14px); }
+  .game-rummy .rm-hand { bottom: 22px; }
+  .game-rummy .rm-deck { left: 41%; }
+  .game-rummy .rm-open { left: 69%; }
+  .game-rummy .rm-wild-tag { left: 41%; top: calc(47% - var(--fcw) * 1.3); }
+  .game-rummy .rm-last { top: 72%; white-space: normal; width: 80%; text-align: center; }
+  .game-rummy .rm-glabel { font-size: 0.6rem; padding: 0 6px; }
+  .game-rummy .rm-glabel .lg { display: none; }
+  .game-rummy .rm-glabel .sh { display: inline; }
+  .game-rummy .rm-glabel.target .lg { display: none; }
+  .game-rummy .rm-glabel.target { padding: 2px 8px; min-height: 22px; }
+  .game-rummy .turn-hint { bottom: calc(100% + 112px); font-size: 0.82rem; }
+  .game-rummy .rm-tools { left: 8px; right: 8px; width: auto; bottom: calc(100% + 58px); flex-direction: row; align-items: center; gap: 6px; }
+  .game-rummy .rm-points { padding: 4px 10px; min-height: 44px; box-sizing: border-box; }
+  .game-rummy .rm-points b { font-size: 1.2rem; }
+  .game-rummy .rm-points small { font-size: 0.68rem; max-width: 96px; }
+  .game-rummy .rm-tool-row { flex-wrap: nowrap; gap: 4px; }
+  .game-rummy .rm-tool { width: 44px; padding: 0; justify-content: center; }
+  .game-rummy .rm-tool .tx { display: none; }
+  .game-rummy .rm-tools { right: 72px; }
+  .game-rummy .rm-points { flex: 1; min-width: 0; }
+  .game-rummy .rm-acts { left: auto; right: 8px; width: auto; max-width: calc(100vw - 136px); bottom: calc(100% + 6px); flex-direction: row; gap: 5px; }
+  .game-rummy .rm-acts .act-btn { min-width: 0; padding: 8px 9px; font-size: 0.76rem; white-space: nowrap; }
+  .game-rummy .rm-wait { font-size: 0.72rem; padding: 6px 10px; }
+  .game-rummy .rm-show { top: 58px; max-height: calc(100vh - 260px); }
+  .game-rummy .rm-show-row { flex-direction: column; align-items: stretch; gap: 6px; }
+  .game-rummy .rm-show-who { width: auto; flex-direction: row; align-items: baseline; gap: 8px; }
+  .game-rummy .rm-show-who em { margin-left: auto; }
+}
+/* short landscape phones */
+@media (max-height: 520px) and (min-aspect-ratio: 4/5) {
+  .game-rummy { --rm-side: min(230px, 26vw); --rm-gap: 8px; }
+  .game-rummy .rm-hand { bottom: 18px; }
+  .game-rummy .rm-glabel { font-size: 0.58rem; padding: 0 6px; }
+  .game-rummy .rm-tools, .game-rummy .rm-acts { bottom: 6px; gap: 4px; }
+  .game-rummy .rm-tools { flex-direction: row; align-items: flex-end; }
+  .game-rummy .rm-tool-row { flex-wrap: nowrap; }
+  .game-rummy .rm-tool { width: 38px; padding: 0; justify-content: center; }
+  .game-rummy .rm-tool .tx { display: none; }
+  .game-rummy .rm-points { padding: 3px 8px; min-width: 0; flex: 1; }
+  .game-rummy .rm-points b { font-size: 1.05rem; }
+  .game-rummy .rm-points span { display: none; }
+  .game-rummy .rm-points small { font-size: 0.66rem; }
+  .game-rummy .rm-tool { min-height: 36px; padding: 0 8px; font-size: 0.72rem; }
+  .game-rummy .rm-acts { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
+  .game-rummy .rm-acts .act-btn { min-width: 0; min-height: 36px; padding: 6px 10px; font-size: 0.78rem; }
+  .game-rummy .rm-show { top: 50px; max-height: calc(100vh - 130px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-rummy .rm-stock.can .rm-top, .game-rummy .rm-open.can .rm-open-top { animation: none; }
+}

@@ -7,6 +7,7 @@ import { sfx } from '../audio';
 import { fmt } from '../ui/bits';
 import { tr } from '../i18n';
 import { K, SuitIc, suits } from '../boards/say';
+import { FREE_SEATS } from '../portal';
 import { MAXDEAL } from './deals';
 import { type SolitaireView, type SolLegalMove } from '../../../shared/src/games/solitaire';
 import type { TableView } from '../../../shared/src/protocol';
@@ -65,7 +66,7 @@ export const slKhaas: Khaas = {
     { id: 'time', label: tr('Fastest solve', 'Sabse tez solve'), low: true, show: mmss, val: (t) => (g(t).won && clock.value.id === t.id && clock.value.ms > 0 ? clock.value.ms : null) },
     { id: 'moves', label: tr('Fewest moves', 'Sabse kam chaal'), low: true, val: (t) => (g(t).won ? g(t).moves : null) },
     { id: 'score', label: tr('Best points', 'Sabse zyada point'), show: fmt, val: (t) => g(t).score || null },
-    { id: 'vegas', label: 'Vegas', show: (n) => (n >= 0 ? `+${n}` : `−${-n}`), val: (t) => vegas(g(t)) },
+    ...(FREE_SEATS ? [] : [{ id: 'vegas', label: 'Vegas', show: (n: number) => (n >= 0 ? `+${n}` : `−${-n}`), val: (t: TableView) => vegas(g(t)) }]),
     { id: 'up', label: tr('Most cards sent up', 'Sabse zyada patte upar'), val: (t) => g(t).foundations.reduce((n, p) => n + p.length, 0) },
   ],
   facts: () => [],

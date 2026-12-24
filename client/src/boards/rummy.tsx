@@ -6,6 +6,7 @@ import { K, RANK1, advice, ka, nameOf as seatName, ne, refuse, suits, vb, type S
 import { Flag, useLate } from './trick';
 import { tr } from '../i18n';
 import { fromDeck, heldCards, isDeal, type Geo } from './three';
+import { view } from '../three/view';
 import { Pin, usePieces, type DropInfo } from '../three/host';
 import type { At, Piece } from '../three/pieces';
 import { ActBtn, Lbl } from './common';
@@ -135,13 +136,13 @@ function layGroups(groups: number[][], geo: Geo): { slots: Slot[]; tabs: Tab[]; 
     if (cut && best < 10.5) rows = [groups.slice(0, cut).map((x, i) => [i, 0, x.length]), groups.slice(cut).map((x, i) => [i + cut, 0, x.length])];
     else { const half = Math.ceil(n / 2); let k = 0; rows = [[], []]; groups.forEach((x, i) => { const a = Math.max(0, Math.min(x.length, half - k)); if (a > 0) rows[0].push([i, 0, a]); if (a < x.length) rows[1].push([i, a, x.length]); k += x.length; }); }
   }
-  const avail = W * (geo.tall ? .955 : geo.low ? .74 : W > 1100 ? .80 : .72); let step = w * (geo.tall ? .62 : .5); const big = Math.max(...rows.map((r) => r.length)); const gap = w * (geo.tall ? (big > 3 ? .62 : .8) : big > 5 ? .86 : 1.07);
+  const L = geo.phone && geo.low ? view.handL : 0, R = geo.phone && geo.low ? view.handR : 0; const avail = L || R ? W - L - R : W * (geo.tall ? .955 : geo.low ? .74 : W > 1100 ? .80 : .72); let step = w * (geo.tall ? .62 : .5); const big = Math.max(...rows.map((r) => r.length)); const side = geo.phone && geo.low; const gap = w * (side ? .52 : geo.tall ? (big > 3 ? .62 : .8) : big > 5 ? .86 : 1.07);
   for (const r of rows) { const cards = r.reduce((a, [, f, e]) => a + e - f, 0); const gaps = r.length - 1; step = Math.min(step, (avail - w - gaps * gap) / Math.max(1, cards - 1 - gaps)); }
     rows.forEach((r, ri) => {
-    const cards = r.reduce((a, [, f, e]) => a + e - f, 0); const width = step * (cards - r.length) + gap * (r.length - 1) + w; let x = W / 2 - width / 2 + w / 2; const y = H - hb.m - h * .5 - (rows.length - 1 - ri) * h * .60;
+    const cards = r.reduce((a, [, f, e]) => a + e - f, 0); const width = step * (cards - r.length) + gap * (r.length - 1) + w; let x = (W + L - R) / 2 - width / 2 + w / 2; const y = H - hb.m - h * .5 - (rows.length - 1 - ri) * h * .60;
     for (const [gi, f, e] of r) {
       const x0 = x - w / 2; for (let i = f; i < e; i++) { slots.push({ id: groups[gi][i], gi, i, x, y, h, rot: ((i - (f + e - 1) / 2) * 1.1), z: ri * 20 + slots.length % 20, cover: i < e - 1 ? step / w : gap < w ? gap / w : 0 }); if (i < e - 1) x += step; }
-      tabs.push({ gi, x: x0, w: x + w / 2 - x0, y: ri === rows.length - 1 ? H - hb.m - 24 : y - h * .5 + h * .60 - 25 }); x += gap;
+      tabs.push({ gi, x: x0, w: x + w / 2 - x0, y: side ? H - 27 : ri === rows.length - 1 ? H - hb.m - 24 : y - h * .5 + h * .60 - 25 }); x += gap;
     }
   });
   return { slots, tabs, top: hb.top, h, w };
@@ -326,11 +327,11 @@ export const rummyBoard: BoardDef = {
     if (a.t === 'declare') return { card: a.card, text: tr(<>You are ready! Declare with <RK id={a.card} /></>, <>Sab ban gaya! <RK id={a.card} /> phenk ke declare karo</>) };
     return a.t === 'discard' ? { card: a.card, text: tr(<>Throw <RK id={a.card} />: it fits no group</>, <><RK id={a.card} /> phenko: kisi group mein nahi baithta</>) } : null;
   },
-  seatNote: (t, s) => {
+  seatNote: (t, s, short) => {
     const v = g(t); const st = v.seats[s]; if (!st) return null; const tot = v.deals === 1 ? null : v.limit ? tr(`${v.totals[s]} of ${v.limit}`, `${v.totals[s]} / ${v.limit}`) : `${v.totals[s]} chips`;
     if (v.gone[s] !== null && v.gone[s] !== undefined && v.gone[s] !== v.deal) return tr('Out of the match', 'Match se bahar'); if (st.status === 'dropped') return <>{tr('Left', 'Chhod di')}, <b>{st.points}</b></>; if (st.status === 'out') return <>{tr('Wrong show', 'Galat show')}, <b>{st.points}</b></>;
     if (v.phase === 'over' && st.points !== null) return v.winner === s ? <b>{tr('Wins', 'Jeet')}</b> : <><b>{st.points}</b> {tr('points', 'point')}</>;
-    if (v.turn === s && t.turn === s) return v.phase === 'draw' ? tr('Takes a card', 'Patta uthana hai') : tr('Throws a card', 'Patta phenkna hai'); return tot ? <b>{tot}</b> : tr('13 cards', '13 patte');
+    if (short) return tot ? <b>{tot}</b> : null; if (v.turn === s && t.turn === s) return v.phase === 'draw' ? tr('Takes a card', 'Patta uthana hai') : tr('Throws a card', 'Patta phenkna hai'); return tot ? <b>{tot}</b> : tr('13 cards', '13 patte');
   },
   react: (t, _prev, s, rel) => {
     const e = t.ev; const d = typeof e.seat === 'number' ? s.dolls[rel(e.seat)] : null; const dz = s.H > s.W ? -.16 : 0; const deck = s.world({ on: 'table', x: DECK.x, z: DECK.z + dz }), open = s.world({ on: 'table', x: OPEN.x, z: OPEN.z + dz });

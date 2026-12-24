@@ -7,6 +7,7 @@ import { Modal, Avatar } from '../ui/bits';
 import { Icon } from '../ui/icons';
 import { sfx } from '../audio';
 import { tr } from '../i18n';
+import { FREE_SEATS } from '../portal';
 import { ITEM } from '../../../shared/src/cosmetics';
 import { rankLabel } from '../../../shared/src/ranks';
 import type { TableView } from '../../../shared/src/protocol';
@@ -17,7 +18,7 @@ const SEC: Sec[] = ['look', 'auto', 'show', 'free', 'mine'];
 const SEC_NAME = (s: Sec): string => ({ look: tr('Look', 'Dekho'), auto: tr('Do it for me', 'Khud ho jaaye'), show: tr('How it looks and sounds', 'Dikhawat aur awaaz'), free: tr('For practice', 'Practice ke liye'), mine: tr('Mine', 'Mera khaata') })[s];
 /** "all.voice" belongs to every game, "queue" to this one */
 const place = (t: TableView, id: string): [TableView['game'] | 'all', string] => (id.startsWith('all.') ? ['all', id.slice(4)] : [t.game, id]);
-export const extrasOf = (t: TableView): Extra[] => { const k = KHAAS[t.game]; return [...k.extras(t), ...shared(t, k)]; };
+export const extrasOf = (t: TableView): Extra[] => { const k = KHAAS[t.game]; const l = [...k.extras(t), ...shared(t, k)]; return FREE_SEATS ? l.filter((x) => !(t.game === 'solitaire' && x.id === 'count')) : l; };
 
 function Row({ t, x, close }: { t: TableView; x: Extra; close: () => void }) {
   const [g, id] = place(t, x.id);
@@ -30,7 +31,7 @@ export function KhaasSheet({ t, onClose }: { t: TableView; onClose: () => void }
   const l = extrasOf(t); const open = l.find((x) => x.id === panel.value && x.kind === 'panel' && !x.off); const close = () => { panel.value = null; onClose(); };
   if (open?.Panel) return <Modal class="khaas" wide title={<span class="kh-title"><button class="kh-back" aria-label={tr('Back', 'Wapas')} onClick={() => { sfx.click(); panel.value = null; }}><Icon name="back" size={20} /></button>{open.label}</span>} onClose={close}><div class="kh-body" key={open.id}><open.Panel t={t} /></div></Modal>;
   return (
-    <Modal class="khaas" wide title="Khaas" onClose={close}>
+    <Modal class="khaas" wide title={tr('Extras', 'Khaas')} onClose={close}>
       {SEC.map((s) => { const xs = l.filter((x) => x.sec === s); if (!xs.length) return null; return <section class="kh-sec" key={s}><h4>{SEC_NAME(s)}</h4><div class="kh-grid">{xs.map((x) => <Row key={x.id} t={t} x={x} close={close} />)}</div></section>; })}
     </Modal>
   );

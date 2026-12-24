@@ -2,6 +2,7 @@ import { PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from '../../shared/s
 import { config, conn, kickedReason, me, queue, rewards, screen, setLatestTable, setSkew, tableGone, tableInbox, toast } from './store';
 import { platform } from './platform';
 import { isLocal, localCall } from './practice';
+import { cameFrom } from './came';
 
 /** One WebSocket to the game server, with automatic reconnect and request/response calls. */
 
@@ -39,7 +40,7 @@ export async function connect(): Promise<void> {
   ws = sock;
   sock.onopen = () => {
     retry = 0;
-    send({ t: 'hello', v: PROTOCOL_VERSION, token: getToken(), crazyToken: crazyToken ?? undefined, platform: platform.id, lang: navigator.language });
+    send({ t: 'hello', v: PROTOCOL_VERSION, token: getToken(), crazyToken: crazyToken ?? undefined, platform: platform.id, lang: navigator.language, from: cameFrom() });
   };
   sock.onmessage = (e) => {
     let m: ServerMsg;
@@ -58,9 +59,13 @@ export async function connect(): Promise<void> {
   };
 }
 
-function send(m: ClientMsg): void {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
+function send(m: ClientMsg): boolean {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify(m));
+  return true;
 }
+/** Used by count.ts; false when there is no connection just now. */
+export const tell = (m: Extract<ClientMsg, { t: 'here' }>): boolean => conn.value === 'online' && send(m);
 
 /** Calls a server method; rejects with the server's message on failure. */
 export function call<T = unknown>(m: string, a?: unknown): Promise<T> {

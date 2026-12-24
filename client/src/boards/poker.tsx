@@ -88,8 +88,8 @@ const BX = .325; // from one board card to the next
 function Scene({ t, rel, geo }: BoardProps) {
   const v = g(t); track(t); const P: Piece[] = []; const n = v.seats.length; const deal = isDeal(t); const done = ended(v); const sd = done && v.lastShowdown && v.lastShowdown.hand === v.hand ? v.lastShowdown : null; const order = (s: number) => (rel(s) + n - 1) % n; const best = new Set<number>();
   if (sd && !sd.byFold) { const w = sd.pots[0]?.winners[0]; sd.shown.find((x) => x.seat === w)?.best.forEach((c) => best.add(c)); }
-  const cs = geo.tall ? 1.06 : 1.02, bz = geo.tall ? -.10 : -.06;
-  v.board.forEach((c, i) => P.push({ t: 'card', k: `pk${v.hand}-b${i}`, c, at: { on: 'table', x: (i - 2) * BX * (geo.tall ? .92 : 1), z: bz, s: cs, up: true, prop: 5 }, from: fromDeck(), delay: t.ev.k === 'board' && v.board.length === 3 ? i * .11 : 0, glow: sd && best.has(c) ? 1 : 0, dim: sd && !sd.byFold && !best.has(c) ? .45 : 0, exit: fromDeck(), dur: .45 }));
+  const big = geo.phone && geo.tall; const cs = big ? 1.34 : geo.phone ? 1.36 : geo.tall ? 1.06 : 1.02, bz = big ? -.04 : geo.tall ? -.36 : -.06;
+  v.board.forEach((c, i) => P.push({ t: 'card', k: `pk${v.hand}-b${i}`, c, at: { on: 'table', x: (i - 2) * BX * (big ? 1.09 : geo.phone ? 1.12 : geo.tall ? .92 : 1), z: bz, s: cs, up: true, prop: 5 }, from: fromDeck(), delay: t.ev.k === 'board' && v.board.length === 3 ? i * .11 : 0, glow: sd && best.has(c) ? 1 : 0, dim: sd && !sd.byFold && !best.has(c) ? .45 : 0, exit: fromDeck(), dur: .45 }));
   const bet = (s: number) => geo.spot(rel(s), rel(s) === 0 ? .62 : .56);
   for (let s = 0; s < n; s++) {
     const p = v.seats[s]; if (!p?.inHand) continue; const r = rel(s); const shown = sd?.shown.find((x) => x.seat === s) ?? (done ? v.open.find((x) => x.seat === s) : undefined); const at = geo.spot(r, .80);
@@ -98,14 +98,14 @@ function Scene({ t, rel, geo }: BoardProps) {
     if (!done && p.bet > 0) { const q = bet(s); P.push({ t: 'chips', k: `bet${v.hand}-${v.street}-${s}-${p.bet}`, amount: p.bet, max: 8, at: { on: 'table', x: q.x + (r === 0 ? .34 : 0), z: q.z }, from: { on: 'seat', seat: r }, exit: { on: 'table', x: 0, z: bz - .36 }, dur: .45 }); }
   }
   if (sd) sd.pots.forEach((p, i) => { const q = geo.spot(rel(p.winners[0]), .58); P.push({ t: 'chips', k: `pot${v.hand}-${i}`, amount: p.amount, max: 14, at: { on: 'table', x: q.x + i * .13, z: q.z }, dur: .85, delay: .5 + i * .2, exit: { on: 'seat', seat: rel(p.winners[0]) } }); });
-  else v.pots.filter((p) => p.amount > 0).forEach((p, i, l) => P.push({ t: 'chips', k: `pot${v.hand}-${i}`, amount: p.amount, max: 14, at: { on: 'table', x: (i - (l.length - 1) / 2) * .26, z: bz - .36 }, dur: .5, delay: .2 }));
+  else v.pots.filter((p) => p.amount > 0).forEach((p, i, l) => P.push({ t: 'chips', k: `pot${v.hand}-${i}`, amount: p.amount, max: 14, at: { on: 'table', x: (i - (l.length - 1) / 2) * .26, z: bz + (geo.tall ? .52 : -.36) }, dur: .5, delay: .2 }));
   const d = geo.spot(rel(v.dealer), .78); P.push({ t: 'btn', k: 'dealer', label: 'D', at: { on: 'table', x: d.x + (rel(v.dealer) === 0 ? .5 : 0), z: d.z + (rel(v.dealer) === 0 ? 0 : .22) } });
   const me = v.seats[t.you], mine = sd?.shown.find((x) => x.seat === t.you);
   if (v.hole.length) P.push(...layHand({ W: geo.W, H: geo.H, cards: v.hole.map((c, i) => ({ k: `pk${v.hand}-h${t.you}-${i}`, c, dim: me?.folded ? .5 : 0, glow: mine && best.has(c) ? 1 : 0, from: deal ? fromDeck() : undefined, delay: deal ? (i * n + n - 1) * .08 : 0 })) }));
   usePieces(P); const live = v.pots.filter((p) => p.amount > 0); const told = useLate(`${v.hand}-${v.phase}`, !!sd, 900);
   return (
     <>
-      {!done && v.pot > 0 && <Pin at={{ on: 'table', x: 0, z: bz + .19 }} ay={0} dy={geo.low ? 4 : 8} class="pot-plate"><small>Pot</small><b>{chips(v, v.pot, false)}</b>{live.length > 1 && <small>{live.length} pots</small>}</Pin>}
+      {!done && v.pot > 0 && <Pin at={{ on: 'table', x: 0, z: bz + (geo.tall ? -.33 : .19) }} ay={geo.tall ? 1 : 0} dy={geo.tall ? -4 : geo.low ? 4 : 8} class="pot-plate"><small>Pot</small><b>{chips(v, v.pot, false)}</b>{live.length > 1 && <small>{live.length} pots</small>}</Pin>}
       {v.phase === 'deal' && <Pin at={{ on: 'table', x: 0, z: bz }} ay={.5} class="cloth-note"><b>Hand {v.hand}</b><span>{tr(`of ${v.hands}`, `${v.hands} mein se`)}</span></Pin>}
       {t.ev.k === 'allin' && typeof t.ev.seat === 'number' && !done && <Pin at={{ on: 'table', x: 0, z: bz - .1, y: .4 }} class="callout" key={t.seq}><b>All in!</b></Pin>}
       {sd?.shown.map((x) => { if (x.seat === t.you) return null; const q = geo.spot(rel(x.seat), .80); return <Pin key={`s${x.seat}`} at={{ on: 'table', x: q.x, z: q.z }} ay={0} dy={geo.tall ? 26 : 32} class={'tiny-note' + (sd.won[x.seat] > 0 && told ? ' win' : '')}><b>{pkSay([...x.cards, ...sd.board])}</b></Pin>; })}
@@ -254,9 +254,10 @@ export const pokerBoard: BoardDef = {
     }
   },
   review: { label: () => tr('Which hand wins', 'Kaun bada'), Panel: ({ t }) => { const v = g(t); return <Ladder kind="pk" mine={v.hole.length === 2 ? evaluateBest([...v.hole, ...v.board]).cat : null} foot={tr('Your best five cards count, out of your 2 and the 5 on the table.', 'Tumhare 2 aur table ke 5 mein se sabse acche 5 patte ginte hain.')} />; } },
-  seatNote: (t, s) => {
+  isOut: (t, s) => !!(g(t).seats[s]?.folded || g(t).seats[s]?.out),
+  seatNote: (t, s, short) => {
     const p = g(t).seats[s]; if (!p) return null; if (p.out) return <>{tr('Out', 'Bahar')}</>;
-    const state = p.folded ? tr('Folded', 'Chhod diya') : p.allIn ? 'All in' : p.last === 'check' ? 'Check' : p.last === 'call' ? 'Call' : p.last === 'bet' ? 'Bet' : p.last === 'raise' ? tr('Raised', 'Badhaya') : p.sb ? 'Small blind' : p.bb ? 'Big blind' : '';
+    const state = p.folded ? tr('Folded', 'Chhod diya') : p.allIn ? 'All in' : p.last === 'check' ? 'Check' : p.last === 'call' ? 'Call' : p.last === 'bet' ? 'Bet' : p.last === 'raise' ? tr('Raised', 'Badhaya') : short ? '' : p.sb ? 'Small blind' : p.bb ? 'Big blind' : '';
     return <><b>{chips(g(t), p.chips)}</b>{state ? ` ${state}` : ''}</>;
   },
   react: (t, prev, s, rel) => {

@@ -5,9 +5,11 @@ import type { GameId } from '../../../shared/src/games/types';
 import { keep, pref, prefs, setPref, store } from '../prefs';
 import { isLocal, localTable } from '../practice';
 import { settings, toast } from '../store';
+import { isQuiet } from '../audio';
 import { lang, tr } from '../i18n';
 import type { Story } from '../boards/say';
 import { today } from './deals';
+import { ITEM } from '../../../shared/src/cosmetics';
 
 /**
  * "Khaas": what a game offers beyond its first table. Everything here is behind one button, so a
@@ -110,7 +112,7 @@ export function plain(v: ComponentChildren): string {
 }
 let voice: SpeechSynthesisVoice | null | undefined;
 export function speak(s: Story, now = true): void {
-  if (!canSpeak || !settings.value.sound || !on('all', 'voice')) return; const syn = window.speechSynthesis;
+  if (!canSpeak || !settings.value.sound || isQuiet() || !on('all', 'voice')) return; const syn = window.speechSynthesis;
   if (!voice) { const l = syn.getVoices(); voice = l.find((x) => x.lang.replace('_', '-') === (lang.value === 'hi' ? 'hi-IN' : 'en-IN')) ?? l.find((x) => x.lang.startsWith('en')) ?? null; }
   if (now) syn.cancel(); const u = new SpeechSynthesisUtterance(plain(s.text).replace(/\s+/g, ' ').trim()); if (voice) { u.voice = voice; u.lang = voice.lang; } u.rate = settings.value.speed === 'fast' ? 1.25 : 1; syn.speak(u);
 }
@@ -128,3 +130,9 @@ export function Nums({ items }: { items: [ComponentChildren, ComponentChildren][
 export const Empty = ({ children }: { children: ComponentChildren }) => <p class="kh-empty">{children}</p>;
 export { keep, pref, prefs, setPref, store };
 export { seeded, today } from './deals';
+
+/** the look of the cards: the player's own, or one colour for each suit where they asked for it */
+export const faceOf = (g: GameId, face: string): string => {
+  const dark = settings.value.cards === 'dark'; if (g === 'rangoli') return (dark ? 'dark-' : '') + (on(g, 'signs') ? 'signs' : 'classic');
+  if (on(g, 'four')) return dark ? 'dark4' : 'four'; const own = String(ITEM[face]?.p.face ?? 'classic'); return dark && own !== 'midnight' && own !== 'neon' ? 'dark' : own;
+};

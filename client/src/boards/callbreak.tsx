@@ -4,7 +4,7 @@ import { K, SuitIc, advice, nameOf, ne, suits, suit1, vb, type Story } from './s
 import { Flag, OnCards, trickWhy, useLate } from './trick';
 import { Icon } from '../ui/icons';
 import { tr } from '../i18n';
-import { fromDeck, heldCards, isDeal, layHand, useHand } from './three';
+import { fromDeck, heldCards, isDeal, layHand, trickGap, useHand } from './three';
 import { Pin, usePieces } from '../three/host';
 import type { At, Piece } from '../three/pieces';
 import { CardSvg } from '../ui/bits';
@@ -28,11 +28,11 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
   const { lift, tap } = useHand<number>(playing, (c) => legal.has(c), (c) => act({ t: 'play', card: c }), (c) => whyNot(v, c));
   const P: Piece[] = []; const order = (s: number) => (rel(s) + 3) % 4; const front = on('callbreak', 'lead') && v.trick.length > 0 && v.trick.length < 4 ? v.trick[bestIndex(v.trick.map((x) => x.card))].seat : -1;
   for (let s = 0; s < n; s++) if (s !== t.you) P.push(...heldCards({ seat: s, rel: rel(s), n: v.counts[s], key: `r${v.round}`, deal: deal ? (i) => (i * 4 + order(s)) * .028 : undefined }));
-  // tricks won lie in small crossed packs beside their owner
-  for (let s = 0; s < n; s++) { const p = PILE[rel(s)]; for (let j = 0; j < v.won[s]; j++) P.push({ t: 'card', k: `w${v.round}-${s}-${j}`, c: -1, at: { on: 'table', x: p.x, z: p.z, y: .006 + j * .011, yaw: p.r + (j % 2 ? 90 : 0) + ((j * 37) % 9) - 4, up: false, s: .56 * (geo.tall ? 1.2 : 1) }, exit: fromDeck(), dur: .3 }); }
+  // tricks won lie in small crossed packs beside their owner (on a phone the number by the name says it)
+  if (!geo.phone) for (let s = 0; s < n; s++) { const p = PILE[rel(s)]; for (let j = 0; j < v.won[s]; j++) P.push({ t: 'card', k: `w${v.round}-${s}-${j}`, c: -1, at: { on: 'table', x: p.x, z: p.z, y: .006 + j * .011, yaw: p.r + (j % 2 ? 90 : 0) + ((j * 37) % 9) - 4, up: false, s: .56 * (geo.tall ? 1.2 : 1) }, exit: fromDeck(), dur: .3 }); }
   const done = useLate(`${v.round}-${v.played.length}`, v.trick.length === 4 && !!v.lastTrick, 620); const w = done ? v.lastTrick!.winner : -1;
-  const lw = v.trick.length === 4 && v.lastTrick ? v.lastTrick.winner : -1; const exitAt: At | undefined = lw >= 0 ? { on: 'table', x: PILE[rel(lw)].x, z: PILE[rel(lw)].z, y: .02 + v.won[lw] * .011, up: false, s: .56, yaw: PILE[rel(lw)].r } : undefined; const spotOf = (seat: number) => { const p = TRICK[rel(seat)]; return { x: p.x * (geo.tall ? .98 : 1), z: p.z * (geo.tall ? 1.12 : 1) - .02 }; };
-  v.trick.forEach((tc, i) => { const p = TRICK[rel(tc.seat)]; P.push({ t: 'card', k: `c${v.round}-${tc.card}`, c: tc.card, at: { on: 'table', x: p.x * (geo.tall ? .98 : 1), z: p.z * (geo.tall ? 1.12 : 1) - .02, y: i * .005, yaw: p.r + ((tc.card * 37) % 9) - 4, s: geo.cs, up: true, prop: 9 }, from: { on: 'seat', seat: rel(tc.seat), i: 6, n: 13 }, exit: exitAt, glow: tc.seat === w ? 1 : tc.seat === front ? .55 : 0, dim: w >= 0 && tc.seat !== w ? .55 : 0, dur: .42 }); });
+  const lw = v.trick.length === 4 && v.lastTrick ? v.lastTrick.winner : -1; const exitAt: At | undefined = lw >= 0 ? { on: 'table', x: PILE[rel(lw)].x, z: PILE[rel(lw)].z, y: .02 + v.won[lw] * .011, up: false, s: .56, yaw: PILE[rel(lw)].r } : undefined; const spotOf = (seat: number) => { const p = TRICK[rel(seat)]; return { x: p.x * trickGap(geo).x, z: p.z * trickGap(geo).z - .02 }; };
+  v.trick.forEach((tc, i) => { const p = TRICK[rel(tc.seat)]; P.push({ t: 'card', k: `c${v.round}-${tc.card}`, c: tc.card, at: { on: 'table', x: p.x * trickGap(geo).x, z: p.z * trickGap(geo).z - .02, y: i * .005, yaw: p.r + ((tc.card * 37) % 9) - 4, s: geo.cs, up: true, prop: 9 }, from: { on: 'seat', seat: rel(tc.seat), i: 6, n: 13 }, exit: exitAt, glow: tc.seat === w ? 1 : tc.seat === front ? .55 : 0, dim: w >= 0 && tc.seat !== w ? .55 : 0, dur: .42 }); });
   const laid = layHand({ W: geo.W, H: geo.H, lift: lift !== null ? `c${v.round}-${lift}` : null, cards: hand.map((c, i) => ({ k: `c${v.round}-${c}`, c, dim: playing && !legal.has(c) ? .55 : 0, ...lit(c, playing && advice.value?.card === c, on('callbreak', 'boss') && cbSure(v, c)), tap: () => tap(c), from: fromDeck(), delay: deal ? (i * 4 + 3) * .028 : 0 })) }); P.push(...laid);
   usePieces(P);
   const summary = useLate(`s${v.history.length}`, (v.phase === 'roundEnd' || v.phase === 'gameEnd') && v.history.length > 0 && !t.over && t.ev.k !== 'deal', 2300); const wonCard = w >= 0 ? v.trick.find((x) => x.seat === w) : null;
@@ -41,7 +41,7 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
       {v.phase === 'bidding' && !v.trick.length && <Pin at={{ on: 'table', x: 0, z: -.1 }} ay={.5} class="cloth-note"><b>{tr('Round', 'Round')} {v.round}</b><span>{tr(`of ${v.rounds}`, `${v.rounds} mein se`)}</span></Pin>}
       {on('callbreak', 'spades') && v.phase === 'playing' && !summary && (geo.tall ? <div class="tiny-note by-me"><b><SuitIc s={0} /> {tr(`${13 - [...v.played, ...v.trick.map((x) => x.card).filter((c) => !v.played.includes(c)), ...v.hand].filter((c) => suitOf(c) === 0).length} with the others`, `${13 - [...v.played, ...v.trick.map((x) => x.card).filter((c) => !v.played.includes(c)), ...v.hand].filter((c) => suitOf(c) === 0).length} doosron ke paas`)}</b></div> : <Pin at={{ on: 'table', x: -.40, z: .50 }} ay={.5} class="tiny-note"><b><SuitIc s={0} /> {tr(`${13 - [...v.played, ...v.trick.map((x) => x.card).filter((c) => !v.played.includes(c)), ...v.hand].filter((c) => suitOf(c) === 0).length} with the others`, `${13 - [...v.played, ...v.trick.map((x) => x.card).filter((c) => !v.played.includes(c)), ...v.hand].filter((c) => suitOf(c) === 0).length} doosron ke paas`)}</b></Pin>)}
       {on('callbreak', 'boss') && !summary && <OnCards laid={laid} mark={(c) => (cbSure(v, c) ? <Icon name="star" size={13} /> : null)} />}
-      {wonCard && !summary && <Flag at={{ on: 'table', ...spotOf(w), y: .06 }} dy={geo.tall ? -34 : -40}>{tr('Highest', 'Sabse bada')}</Flag>}
+      {wonCard && !summary && <Flag at={{ on: 'table', ...spotOf(w), y: .06 }} dy={geo.phone && geo.tall ? -44 : geo.tall ? -34 : -40}>{tr('Highest', 'Sabse bada')}</Flag>}
       {summary && <RoundSummary t={t} />}
     </>
   );
@@ -191,8 +191,8 @@ export const callbreakBoard: BoardDef = {
     return { card: c, text: !v.trick.length ? tr(<>Start with <K c={c} /></>, <><K c={c} /> se shuru karo</>) : wins ? (v.trick.length === 3 ? tr(<><K c={c} /> wins this trick</>, <><K c={c} /> se yeh haath tumhara</>) : tr(<><K c={c} /> takes the lead</>, <><K c={c} /> se tum aage</>)) : tr(<>You cannot win this one: give the small <K c={c} /></>, <>Yeh haath nahi milega: chhota <K c={c} /> de do</>) };
   },
   review: { label: () => tr('Last trick', 'Pichhla haath'), allowed: (t) => g(t).history.length > 0 || !!g(t).lastTrick, Panel: Review },
-  seatNote: (t, s) => {
-    const v = g(t); if (v.bids[s] === null) return v.phase === 'bidding' ? (v.turn === s ? tr('Thinking', 'Soch vichar') : tr('Yet to bid', 'Bolna baaki')) : null;
+  seatNote: (t, s, short) => {
+    const v = g(t); if (short) return v.bids[s] === null ? null : <><b class={v.won[s] >= (v.bids[s] ?? 99) ? 'plus' : ''}>{v.won[s]}</b>/{v.bids[s]}</>; if (v.bids[s] === null) return v.phase === 'bidding' ? (v.turn === s ? tr('Thinking', 'Soch vichar') : tr('Yet to bid', 'Bolna baaki')) : null;
     return tr(<>Won <b class={v.won[s] >= (v.bids[s] ?? 99) ? 'plus' : ''}>{v.won[s]}</b> of {v.bids[s]}</>, <>{v.bids[s]} mein <b class={v.won[s] >= (v.bids[s] ?? 99) ? 'plus' : ''}>{v.won[s]}</b> jeete</>);
   },
   react: (t, _prev, s, rel) => {

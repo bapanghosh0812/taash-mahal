@@ -15,6 +15,8 @@ table{border-collapse:collapse;width:100%;font-size:.88rem} td,th{border-bottom:
 <h1>Taash Mahal admin</h1>
 <section><div class="row"><input id="tok" type="password" placeholder="Admin token" size="40"><button onclick="save()">Open</button><span id="msg" class="muted"></span></div></section>
 <section><h2>Now</h2><div class="stats" id="stats"></div></section>
+<section><h2>Daily report</h2><p class="muted">The same PDF is mailed to you every night just after 12, for the day that ended.</p>
+<div class="row"><input id="rd" type="date"><button onclick="repOpen()">Open PDF</button><button onclick="repSend()">Mail it to me</button><span id="rmsg" class="muted"></span></div></section>
 <section><h2>Tournaments</h2>
 <div class="row">Create: <select id="tk"><option value="weekly">Weekly Cup</option><option value="monthly">Grand Finale</option><option value="yearly">Mega Championship</option></select>
 <input id="ts" type="datetime-local"><button onclick="createT()">Create (opens now)</button></div>
@@ -38,6 +40,9 @@ async function load(){try{
  const m=await api('/admin/mega-prize');mc.value=m.coins||'';mt.value=m.title||'';mi.value=(m.items||[]).join(', ');mx.value=m.text||'';mr.checked=!!m.revealed;
  const f=await api('/admin/flags');document.getElementById('fl').innerHTML='<tr><th>When</th><th>Player</th><th>Kind</th><th>Detail</th></tr>'+f.map(x=>'<tr><td>'+esc(new Date(x.at).toLocaleString())+'</td><td>'+esc(x.name)+'<br><span class=muted>'+esc(x.player_id)+'</span></td><td>'+esc(x.kind)+'</td><td>'+esc(JSON.stringify(x.detail))+'</td></tr>').join('');
  msg.textContent='Loaded '+new Date().toLocaleTimeString()}catch(e){msg.textContent='Error: '+e.message}}
+rd.value=new Date(Date.now()+19800000).toISOString().slice(0,10);
+async function repOpen(){rmsg.textContent='';const w=open('','_blank');try{const r=await fetch('/admin/report/'+rd.value,{headers:{authorization:'Bearer '+T()}});if(!r.ok)throw new Error((await r.json()).error||r.status);w.location=URL.createObjectURL(await r.blob())}catch(e){w&&w.close();rmsg.textContent='Error: '+e.message}}
+async function repSend(){rmsg.textContent='Sending';try{await api('/admin/report/'+rd.value+'/send','POST');rmsg.textContent='Sent'}catch(e){rmsg.textContent='Error: '+e.message}}
 async function createT(){await api('/admin/tournament','POST',{kind:tk.value,startsAt:new Date(ts.value).toISOString()});load()}
 async function startT(id){if(confirm('Start this tournament now?')){await api('/admin/tournament/'+id+'/start','POST');load()}}
 async function saveMega(){await api('/admin/mega-prize','PUT',{coins:+mc.value||0,title:mt.value,items:mi.value.split(',').map(s=>s.trim()).filter(Boolean),text:mx.value,revealed:mr.checked});load()}

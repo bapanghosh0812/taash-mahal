@@ -254,9 +254,9 @@ export const ludoBoard: BoardDef = {
     if (a.t === 'roll') return { text: tr('Roll the die', 'Paasa phenko') }; const v = g(t); const m = v.moves.find((x) => x.token === a.token); if (!m) return null; const l = moveLabel(m);
     return { card: m.token, text: m.captures.length ? tr(`Token ${m.token + 1}: catch the ${COLOR(m.captures[0].seat)} one`, `Goti ${m.token + 1} se ${COLOR(m.captures[0].seat)} ko kaato`) : m.from < 0 ? tr('Bring a new token out', 'Nayi goti bahar laao') : tr(`Token ${m.token + 1}: ${l.main.toLowerCase()}, ${l.sub}`, `Goti ${m.token + 1}: ${l.main}, ${l.sub}`) };
   },
-  seatNote: (t, s) => {
+  seatNote: (t, s, short) => {
     const v = g(t); if (!v.active[s]) return null; const dot = <Dot s={s} />; const f = v.finished.indexOf(s); if (f >= 0) return <>{dot}<b>{ORD[f]}</b></>; const home = v.tokens[s].filter((p) => p >= FINISH).length;
-    return <>{dot}{tr(<><b>{home}</b> / {v.goal} home</>, <><b>{home}</b> / {v.goal} ghar</>)}</>;
+    return short ? <>{dot}<b>{home}</b>/{v.goal}</> : <>{dot}{tr(<><b>{home}</b> / {v.goal} home</>, <><b>{home}</b> / {v.goal} ghar</>)}</>;
   },
   react: (t, _prev, s, rel) => {
     const e = t.ev; if (typeof e.seat !== 'number') return; const d = s.dolls[rel(e.seat)]; const mid = s.world({ on: 'table', x: 0, z: 0 });

@@ -82,7 +82,7 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
   for (let i = 0; i < layers; i++) P.push({ t: 'card', k: `rgd${i}`, c: -1, at: { ...deckAt(.004 + i * .0044), yaw: -5 + ((i * 37) % 5 - 2) * .6 } as At, dur: .2, glow: drawable && i === layers - 1 ? .85 : 0, tap: drawable ? () => act({ t: 'draw' }) : undefined });
   P.push({ t: 'zone', k: 'draw', at: { on: 'table', x: DRAWAT.x, z: DRAWAT.z, y: .004 + layers * .0044 }, w: .36 * cs, d: .46 * cs, tap: drawable ? () => act({ t: 'draw' }) : undefined });
   // the played pile inside a rangoli of the colour to follow, turning the way play goes
-  const col = v.color >= 0 ? RCOLORS[v.color].main : '#f4e3bd'; P.push({ t: 'mark', k: 'way', color: col, r: .50 * cs, way: v.dir, at: { on: 'table', x: PILEAT.x, z: PILEAT.z } });
+  const side = geo.low || (!geo.tall && geo.H < 800); const col = v.color >= 0 ? RCOLORS[v.color].main : '#f4e3bd'; P.push({ t: 'mark', k: 'way', color: col, r: .50 * cs, way: v.dir, at: { on: 'table', x: PILEAT.x, z: PILEAT.z } });
   const by = e.k === 'play' ? rel(e.seat) : null;
   pileOf(t).forEach((id, i) => P.push({ t: 'card', k: `rg${id}`, c: rangCell(id), at: { on: 'table', x: PILEAT.x + ((id * 17) % 9 - 4) * .006, z: PILEAT.z + ((id * 31) % 9 - 4) * .006, y: i * .005, yaw: ((id * 53) % 34) - 17, up: true, s: cs }, from: id === v.top && by !== null ? { on: 'seat', seat: by } : fromDeck(), exit: null, dur: .36, delay: deal ? .8 : 0 }));
   // cards drawn as a penalty or by choice come from the pile
@@ -94,8 +94,8 @@ function Scene({ t, rel, geo, act, myTurn }: BoardProps) {
   const skip = (e.k === 'play' || e.k === 'start') && e.skipped !== undefined ? e.skipped : null; const at = (s: number) => geo.spot(rel(s), rel(s) === 0 ? .5 : .74);
   return (
     <>
-      <Pin at={{ on: 'table', x: PILEAT.x, z: PILEAT.z }} ax={geo.low ? 0 : .5} dx={geo.low ? 30 : 0} ay={geo.low ? .5 : geo.tall ? 1 : 0} dy={geo.tall ? -56 : geo.low ? 0 : 66} class="rg-col"><b><i style={{ background: col }} />{v.color >= 0 ? RCOLORS[v.color].name : tr('Any colour', 'Koi bhi color')}</b></Pin>
-      <Pin at={{ on: 'table', x: DRAWAT.x, z: DRAWAT.z }} ax={geo.low ? 1 : .5} dx={geo.low ? -26 : 0} ay={geo.low ? .5 : 0} dy={geo.tall ? 46 : geo.low ? 0 : 52} class="tiny-note"><b>{tr(`${v.drawPile} left`, `${v.drawPile} bache`)}</b></Pin>
+      <Pin at={{ on: 'table', x: PILEAT.x, z: PILEAT.z }} ax={side ? 0 : .5} dx={geo.low ? 30 : side ? geo.H * .085 : 0} ay={side ? .5 : geo.tall ? 1 : 0} dy={geo.tall ? -56 : side ? 0 : 66} class="rg-col"><b><i style={{ background: col }} />{v.color >= 0 ? RCOLORS[v.color].name : tr('Any colour', 'Koi bhi color')}</b></Pin>
+      <Pin at={{ on: 'table', x: DRAWAT.x, z: DRAWAT.z }} ax={side ? 1 : .5} dx={geo.low ? -26 : side ? -geo.H * .075 : 0} ay={side ? .5 : 0} dy={geo.tall ? 46 : side ? 0 : 52} class="tiny-note"><b>{tr(`${v.drawPile} left`, `${v.drawPile} bache`)}</b></Pin>
       {got && pen > 0 && <Flag at={{ on: 'table', ...at(got.s), y: .3 }} key={`p${t.seq}`}>+{got.n}</Flag>}
       {!pen && skip !== null && <Flag at={{ on: 'table', ...at(skip), y: .3 }} key={`s${t.seq}`}>{tr('Misses a turn', 'Baari gayi')}</Flag>}
       {!pen && skip === null && e.k === 'play' && e.reversed && <Flag at={{ on: 'table', x: PILEAT.x, z: PILEAT.z, y: .34 }} key={`u${t.seq}`}>{tr('Other way round', 'Ulti taraf')}</Flag>}
@@ -178,9 +178,9 @@ export const rangoliBoard: BoardDef = {
     const c = rcard(a.card); const why = c.kind === 'num' ? tr('it fits', 'yeh match karta hai') : c.kind === 'ruko' ? tr('the next player misses a turn', 'agle ki baari jaayegi') : c.kind === 'ulta' ? tr('play turns around', 'khel ulta ho jaayega') : c.kind === 'dolo' ? tr('the next player draws 2', 'agla 2 uthayega') : c.kind === 'rang4' ? tr('the next player draws 4', 'agla 4 uthayega') : tr('and choose your best colour', 'aur apna color chuno');
     return { card: a.card, text: tr(<>Play <RC id={a.card} />: {why}</>, <><RC id={a.card} /> khelo: {why}</>) };
   },
-  seatNote: (t, s) => {
+  seatNote: (t, s, short) => {
     const v = g(t); if (v.points) return v.winner === s ? <>{tr('Out first', 'Sabse pehle')}</> : tr(<><b>{v.points[s]}</b> points</>, <><b>{v.points[s]}</b> point</>);
-    if (v.lastCard[s]) return <b>{tr('Last card!', 'Aakhri patta!')}</b>; return tr(<><b>{v.counts[s]}</b> cards</>, <><b>{v.counts[s]}</b> patte</>);
+    if (v.lastCard[s]) return <b>{tr('Last card!', 'Aakhri patta!')}</b>; return short ? <b>{v.counts[s]}</b> : tr(<><b>{v.counts[s]}</b> cards</>, <><b>{v.counts[s]}</b> patte</>);
   },
   deck: 'rang',
   react: (t, _prev, s, rel) => {

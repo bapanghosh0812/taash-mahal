@@ -3,6 +3,9 @@ import type { GameId } from '../../../shared/src/games/types';
 export interface Frame { fov: number; elev: number; D: number; dep: number; tilt: number; ts: number; tz: number; turn: number; up: number }
 export interface SeatPos { x: number; z: number; yaw: number; s: number; y: number }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/** A phone in the hand gets the simple table: bigger cards, less round them (see phone.css). Set by the stage host. */
+export const view = { phone: false, handL: 0, handR: 0 };
+export const phoneOf = (w: number, h: number, touch: boolean) => Math.min(w, h) < 540 && (touch || w < 540);
 export const portraitOf = (w: number, h: number) => w / h < .8;
 
 /** fov: vertical degrees; elev: where the lens axis points (degrees below level); D: distance to the table; dep: how far below eye level the table sits */
@@ -32,4 +35,18 @@ export function seatAt(game: GameId, n: number, rel: number, W: number, H: numbe
   if (n === 3) return r === 1 ? P(-1.45 - w, -.95) : P(1.45 + w, -.95);
   if (n === 4) return r === 1 ? P(-1.56 - w, -.20) : r === 2 ? P(0, -1.60) : P(1.56 + w, -.20);
   return r === 1 ? P(-1.72 - w, -.02) : r === 2 ? P(-.84 - w * .4, -1.38) : r === 3 ? P(.84 + w * .4, -1.38) : P(1.72 + w, -.02);
+}
+
+/**
+ * Fits a table into a wide window: the player at the far side stays clear of the bar at the top, and the cards in the middle
+ * (on a Ludo table the whole board) stay above the hand. Short windows, like a browser on a small laptop, are where this matters.
+ */
+export function tableLook(game: GameId, n: number, W: number, H: number, handTop: number): { fov: number; sy: number; dist: number } {
+  const f = frameFor(game, W, H), base = { fov: 1, sy: -.035, dist: 1 }; if (portraitOf(W, H) || game === 'solitaire') return base;
+  const R = Math.PI / 180, e = f.elev * R, t = Math.tan((f.fov + 1) * R / 2), low = H < 480;
+  const y = (py: number, pz: number, D: number, sy: number) => { const ry = py - Math.sin(f.dep * R) * D, rz = pz - Math.cos(f.dep * R) * D; const deep = -Math.sin(e) * ry - Math.cos(e) * rz, up = Math.cos(e) * ry - Math.sin(e) * rz; return (1 - (up / (deep * t) + sy)) / 2 * H; };
+  const cloth = (z: number, D: number, sy: number) => y(-Math.sin(f.tilt * R) * z * f.tz, Math.cos(f.tilt * R) * z * f.tz, D, sy);
+  const far = n === 5 ? -1.38 : n === 3 ? -.95 : n === 2 ? -1.55 : -1.60, crown = 1.265 - far * .74 * Math.tan(f.tilt * R), top = (low ? 56 : 78) + 4;   // the hat of whoever sits farthest
+  const front = game === 'ludo' ? 1.10 : view.phone ? .46 : .34, floor = game === 'ludo' ? H - 8 : handTop - 4;
+  for (let k = 1; ; k += .02) { const D = f.D * k; const gap = top - y(crown, far + .23, D, base.sy); const sy = base.sy - Math.max(0, gap) * 2 / H; if (cloth(front, D, sy) <= floor || k > 1.3) return { fov: 1, sy, dist: k }; }
 }

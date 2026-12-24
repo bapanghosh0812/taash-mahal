@@ -118,7 +118,7 @@ function Dock({ t, act, myTurn }: BoardProps) {
   const own = ownCards(t); const betting = myTurn && v.phase === 'betting', asked = myTurn && v.phase === 'asked'; const c = v.can; const blind = me.status === 'blind'; let tag: JSX.Element | null = null;
   if (me.status === 'out' || !me.dealt) tag = <span class="hand-tag">{tr('Out of chips for this match', 'Is match ke chips khatam')}</span>;
   else if (me.status === 'packed') tag = <span class="hand-tag">{tr('You gave up', 'Tumne chhod diya')}{own.cards ? `: ${tpSay(own.cards, v.variant, v.wild)}` : ''}</span>;
-  else if (own.cards && own.name) { const p = handPercentile(bestAs(own.cards, v.variant, v.wild)); const pct = Math.round((v.variant === 'muflis' ? 1 - p : p) * 100); tag = <span class="hand-tag"><b>{tpSay(own.cards, v.variant, v.wild)}</b>{v.variant === 'classic' || v.variant === 'muflis' ? tr(`, beats ${pct} of 100 hands`, `, 100 mein ${pct} haath se bada`) : ''}</span>; }
+  else if (own.cards && own.name) { const p = handPercentile(bestAs(own.cards, v.variant, v.wild)); const pct = Math.round((v.variant === 'muflis' ? 1 - p : p) * 100); tag = <span class="hand-tag"><b>{tpSay(own.cards, v.variant, v.wild)}</b>{v.variant === 'classic' || v.variant === 'muflis' ? <span class="more">{tr(`, beats ${pct} of 100 hands`, `, 100 mein ${pct} haath se bada`)}</span> : ''}</span>; }
   else tag = <span class="hand-tag">{tr('Playing blind', 'Bina dekhe khel rahe ho')}{me.blindBets ? tr(`, ${me.blindBets} of 4 blind bets`, `, 4 mein ${me.blindBets} baar`) : ''}</span>;
   if (asked) return (
     <div class="dock-panel">
@@ -223,6 +223,7 @@ export const teenpattiBoard: BoardDef = {
     }
   },
   review: { label: () => tr('Which hand wins', 'Kaun bada'), Panel: ({ t }) => { const v = g(t), own = ownCards(t); return <Ladder kind="tp" mine={own.cards ? handRank(bestAs(own.cards, v.variant, v.wild)).rank : null} foot={v.variant === 'classic' ? tr('A-K-Q is the top sequence, then A-2-3, then K-Q-J.', 'Sequence mein A-K-Q sabse upar, phir A-2-3, phir K-Q-J.') : vnote(v)} />; } },
+  isOut: (t, s) => ['out', 'packed'].includes(g(t).players[s]?.status ?? ''),
   seatNote: (t, s) => {
     const p = g(t).players[s]; if (!p) return null;
     return <><b>{short(p.chips)}</b> {p.status === 'out' ? tr('Out', 'Bahar') : p.status === 'packed' ? tr('Gave up', 'Chhod diya') : p.status === 'seen' ? tr('Seen', 'Dekh liya') : tr('Blind', 'Bina dekhe')}</>;

@@ -1,3 +1,4 @@
+import { view } from './view';
 import * as THREE from 'three';
 import { CARD_H, CARD_W, CardSet, MAX } from './cards';
 import { CELL_BACK } from './deck';
@@ -28,6 +29,8 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 const FLAT = new THREE.Quaternion().setFromAxisAngle(X, -Math.PI / 2), OVER = new THREE.Quaternion().setFromAxisAngle(Y, Math.PI);
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), m1 = new THREE.Matrix4();
 const HAND_Z = 1.15;
+/** on a phone the table is moved up on the screen (see phoneLook); what the player holds stays where it was put */
+const shiftY = (c: THREE.PerspectiveCamera) => (view.phone ? -c.projectionMatrix.elements[9] : 0);
 
 export function resolve(at: At, sp: Space, out: Pose, flat: boolean): Pose {
   out.b = 0;
@@ -40,7 +43,7 @@ export function resolve(at: At, sp: Space, out: Pose, flat: boolean): Pose {
     out.p.applyMatrix4(sp.top.matrixWorld); out.q.premultiply(sp.top.getWorldQuaternion(q2)); return out;
   }
   if (at.on === 'screen') {
-    const c = sp.camera; const zc = HAND_Z - (at.z ?? 0) * .0036; const t = Math.tan(c.fov * RAD / 2) * zc; out.p.set((at.x / sp.W * 2 - 1) * t * c.aspect, (1 - at.y / sp.H * 2) * t, -zc);
+    const c = sp.camera; const zc = HAND_Z - (at.z ?? 0) * .0036; const t = Math.tan(c.fov * RAD / 2) * zc; out.p.set((at.x / sp.W * 2 - 1) * t * c.aspect, (1 - at.y / sp.H * 2 - shiftY(c)) * t, -zc);
     out.s = at.h / sp.H * 2 * t / CARD_H; out.b = at.bend ?? 0; out.q.setFromAxisAngle(Z, -(at.rot ?? 0) * RAD); if (at.lean) out.q.multiply(q1.setFromAxisAngle(X, at.lean * RAD)); if (at.turn) out.q.multiply(q1.setFromAxisAngle(Y, at.turn * RAD)); if (at.up === false) out.q.multiply(OVER);
     if (!flat) out.q.multiply(q1.setFromAxisAngle(X, 28 * RAD));
     out.p.applyMatrix4(c.matrixWorld); out.q.premultiply(c.getWorldQuaternion(q2)); return out;
@@ -150,7 +153,7 @@ export class Pieces {
     for (const it of this.items.values()) {
       const p = it.p; if (filter ? !filter(p) : !p.tap && !p.drag) continue; let t = 1e9;
       if (p.t === 'card') { inv.compose(it.cur.p, it.cur.q, v1.setScalar(it.cur.s)).invert(); r.copy(ray).applyMatrix4(inv); if (Math.abs(r.direction.z) < 1e-6) continue; const u = -r.origin.z / r.direction.z; if (u < 0) continue; const x = r.origin.x + r.direction.x * u, y = r.origin.y + r.direction.y * u; const pad = (p.pad ?? 0) + (touch ? .012 : 0) + (p.at.on === 'screen' ? .03 : 0); if (Math.abs(x) > CARD_W / 2 + pad || y > CARD_H / 2 + pad || y < -CARD_H / 2 - pad - (p.at.on === 'screen' ? .2 : 0)) continue; v1.set(x, y, 0).applyMatrix4(inv.invert()); t = v1.distanceTo(ray.origin) + (Math.abs(x) > CARD_W / 2 || y > CARD_H / 2 ? .02 : 0); }
-      else if (p.t === 'zone') { resolve(p.at, sp, T, false); if (p.at.on === 'screen') { const c = sp.camera; v1.copy(ray.direction).applyQuaternion(q1.copy(c.getWorldQuaternion(q2)).invert()); const h = Math.tan(c.fov * RAD / 2) * -v1.z; const x = (v1.x / (h * c.aspect) + 1) / 2 * sp.W, y = (1 - v1.y / h) / 2 * sp.H; if (Math.abs(x - p.at.x) > p.w / 2 || Math.abs(y - p.at.y) > p.d / 2) continue; t = 1.6; } else { inv.compose(T.p, T.q, v1.setScalar(1)).invert(); r.copy(ray).applyMatrix4(inv); const u = -r.origin.y / r.direction.y; if (!(u > 0)) continue; const x = r.origin.x + r.direction.x * u, z = r.origin.z + r.direction.z * u; if (Math.abs(x) > p.w / 2 || Math.abs(z) > p.d / 2) continue; t = u + .05; } }
+      else if (p.t === 'zone') { resolve(p.at, sp, T, false); if (p.at.on === 'screen') { const c = sp.camera; v1.copy(ray.direction).applyQuaternion(q1.copy(c.getWorldQuaternion(q2)).invert()); const h = Math.tan(c.fov * RAD / 2) * -v1.z; const x = (v1.x / (h * c.aspect) + 1) / 2 * sp.W, y = (1 - v1.y / h - shiftY(c)) / 2 * sp.H; if (Math.abs(x - p.at.x) > p.w / 2 || Math.abs(y - p.at.y) > p.d / 2) continue; t = 1.6; } else { inv.compose(T.p, T.q, v1.setScalar(1)).invert(); r.copy(ray).applyMatrix4(inv); const u = -r.origin.y / r.direction.y; if (!(u > 0)) continue; const x = r.origin.x + r.direction.x * u, z = r.origin.z + r.direction.z * u; if (Math.abs(x) > p.w / 2 || Math.abs(z) > p.d / 2) continue; t = u + .05; } }
       else { v1.copy(it.cur.p); v1.y += p.t === 'pawn' ? .08 : .05; const rad = p.t === 'pawn' ? .085 * it.cur.s + (touch ? .02 : 0) : .13; const d = ray.distanceToPoint(v1); if (d > rad) continue; t = v1.distanceTo(ray.origin) - .2 + d; }
       if (t < bt) { bt = t; best = p; }
     }

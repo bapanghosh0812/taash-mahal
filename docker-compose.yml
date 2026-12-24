@@ -20,6 +20,9 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       TRUST_PROXY: "1"
+      REPORT_TO: ${REPORT_TO:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      REPORT_FROM: ${REPORT_FROM:-}
       PORT: "8787"
     ports:
       - "127.0.0.1:8787:8787"

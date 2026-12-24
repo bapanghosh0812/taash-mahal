@@ -7,6 +7,8 @@ import { levelFromXp } from '../../shared/src/economy';
 import { asLevel } from '../../shared/src/games/level';
 import { pref } from './prefs';
 import { dailyRng, dealRng, pickDeal, today } from './khaas/deals';
+import { PORTAL } from './portal';
+import { platform } from './platform';
 
 /** The table running in this browser (Practice, or a preview coin table), if any. */
 let cur: LocalTable | null = null;
@@ -30,6 +32,8 @@ export function startLocal(o: Omit<LocalOpts, 'onView' | 'player'>): LocalTable 
   cur = t;
   tableInbox.value = [];
   screen.value = 'game';
+  // on a portal an ad may run on the way to the table, but never before a guided first game; the table waits and its picture loads meanwhile
+  if (PORTAL && !o.learn) { t.hold(true, 'door'); void platform.adBreak('start').then(() => t.hold(false, 'door')); }
   t.start();
   return t;
 }

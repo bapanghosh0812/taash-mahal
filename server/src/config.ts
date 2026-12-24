@@ -26,6 +26,11 @@ export const CONFIG = {
   tzOffsetMin: num(env.TZ_OFFSET_MIN, 330),
   /** run tournaments on a fast clock for testing (minutes instead of days) */
   tourneyTestMode: env.TOURNEY_TEST_MODE === '1',
+  /** the owner's daily report: who gets it, and the key of the mail service (resend.com). Without both, no mail is sent */
+  reportTo: env.REPORT_TO || '',
+  reportFrom: env.REPORT_FROM || 'Taash Mahal <onboarding@resend.dev>',
+  mailKey: env.RESEND_API_KEY || '',
+  mailUrl: env.MAIL_URL || 'https://api.resend.com/emails',
   crazyKeyUrl: env.CRAZY_KEY_URL || 'https://sdk.crazygames.com/publicKey.json',
 };
 

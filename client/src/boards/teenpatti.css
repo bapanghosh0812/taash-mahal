@@ -1,0 +1,148 @@
+/* Teen Patti board: three cards a seat, chips in front of each player, the pot in the middle. */
+
+.game-teenpatti {
+  --tp-gold: #e8c574;
+  --tp-ivory: #f6ecd6;
+}
+
+/* ---------- other players' cards ---------- */
+.game-teenpatti .tp-seatcards { position: absolute; width: 0; height: 0; z-index: 6; }
+.game-teenpatti .pc.on-felt.tp-small {
+  width: calc(var(--fcw) * 0.6); height: calc(var(--fcw) * 0.6 * 1.4);
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.5));
+  transition: opacity 0.3s, filter 0.3s;
+}
+.game-teenpatti .tp-seatcards.packed .pc { opacity: 0.38; filter: grayscale(0.8) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)); }
+.game-teenpatti .tp-seatcards.win .pc { filter: drop-shadow(0 0 9px rgba(255, 220, 130, 0.95)) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.5)); }
+.game-teenpatti .tp-state,
+.game-teenpatti .tp-handname {
+  position: absolute; left: 50%; top: calc(var(--fcw) * 0.5 + 6px); transform: translateX(-50%);
+  padding: 2px 9px; border-radius: 999px; white-space: nowrap; font-size: 0.72rem; font-weight: 700;
+  background: rgba(8, 10, 31, 0.78); color: rgba(246, 236, 214, 0.8); border: 1px solid rgba(232, 197, 116, 0.25);
+}
+.game-teenpatti .tp-state.seen { color: #9ff0d6; border-color: rgba(18, 122, 114, 0.7); }
+.game-teenpatti .tp-state.packed { color: #ffb3c0; border-color: rgba(163, 23, 60, 0.7); }
+.game-teenpatti .tp-handname { font-size: 0.8rem; color: var(--tp-ivory); }
+.game-teenpatti .tp-handname.win { background: var(--leaf); color: #2a1a03; border-color: #fff0c2; }
+
+/* face turning up */
+.game-teenpatti .pc.tp-flip { animation: tp-flip 0.45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tp-flip { from { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) rotateY(90deg); } }
+
+/* ---------- chips ---------- */
+.game-teenpatti .tp-incoming { position: absolute; width: 0; height: 0; z-index: 8; margin-top: -6px; }
+.game-teenpatti .tp-pot { position: absolute; width: 0; height: 0; z-index: 7; }
+.game-teenpatti .tp-pot .chips { position: absolute; left: 0; top: -10px; transform: translate(-50%, -100%) scale(1.25); }
+.game-teenpatti .tp-potplate {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, 0);
+  display: flex; flex-direction: column; align-items: center; line-height: 1.1;
+  padding: 6px 16px 7px; border-radius: 14px; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(20, 24, 64, 0.92), rgba(8, 10, 31, 0.92));
+  border: 1px solid rgba(232, 197, 116, 0.55);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35), 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.2);
+}
+.game-teenpatti .tp-potplate span { font-size: 0.7rem; color: rgba(246, 236, 214, 0.65); }
+.game-teenpatti .tp-potplate b {
+  font-family: Cinzel, serif; font-size: 1.35rem; font-weight: 900;
+  background: var(--leaf); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.game-teenpatti .tp-potplate small { font-size: 0.68rem; color: rgba(246, 236, 214, 0.6); }
+
+.game-teenpatti .tp-dealer {
+  position: absolute; z-index: 9; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  display: grid; place-items: center; font-family: Cinzel, serif; font-weight: 900; font-size: 0.8rem; color: #2a1a03;
+  background: radial-gradient(circle at 35% 30%, #fff8dc, #e8c574 55%, #a87a2a);
+  box-shadow: 0 3px 0 #6b4a14, 0 5px 8px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.45);
+}
+
+/* what just happened */
+.game-teenpatti .tp-said {
+  position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); z-index: 5;
+  padding: 5px 14px; border-radius: 999px; white-space: nowrap; max-width: 64%; overflow: hidden; text-overflow: ellipsis;
+  font-size: 0.86rem; color: var(--tp-ivory); background: rgba(5, 6, 20, 0.55); border: 1px solid rgba(232, 197, 116, 0.18);
+  animation: tp-fade 0.35s ease;
+}
+@keyframes tp-fade { from { opacity: 0; } }
+
+/* hand result standing up from the felt */
+.game-teenpatti .felt-panel.tp-banner { top: 40%; z-index: 12; min-width: min(380px, 66vw); max-width: 80vw; text-align: center; padding: 10px 18px 12px; }
+.game-teenpatti .tp-bn-title { font-family: Cinzel, serif; font-weight: 700; color: var(--tp-gold); font-size: 0.95rem; }
+.game-teenpatti .tp-bn-text { margin-top: 4px; font-size: 1rem; line-height: 1.35; color: var(--tp-ivory); }
+.game-teenpatti .tp-banner.side { top: 24%; border-color: rgba(18, 122, 114, 0.8); }
+.game-teenpatti .tp-bn-hands { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin-top: 6px; font-size: 0.8rem; color: rgba(246, 236, 214, 0.65); }
+.game-teenpatti .tp-bn-hands .win { color: var(--tp-gold); font-weight: 700; }
+
+/* ---------- your dock ---------- */
+.game-teenpatti .tp-dock { position: relative; width: 100%; height: 100%; display: flex; justify-content: center; align-items: flex-end; }
+.game-teenpatti .tp-hand { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 8px; }
+.game-teenpatti .tp-cards { display: flex; align-items: flex-end; height: calc(var(--ch) * 0.86); }
+.game-teenpatti .pc.tp-mine {
+  width: calc(var(--cw) * 0.86); height: calc(var(--cw) * 0.86 * 1.4); margin: 0 calc(var(--cw) * -0.12);
+  transform: rotate(calc((var(--i) - 1) * 7deg)) translateY(calc((var(--i) - 1) * (var(--i) - 1) * 6px));
+  transform-origin: 50% 110%;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55));
+}
+.game-teenpatti .pc.tp-mine[role='button'] { cursor: pointer; }
+.game-teenpatti .pc.tp-mine[role='button']:hover { filter: drop-shadow(0 0 10px rgba(255, 220, 130, 0.8)) drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55)); }
+.game-teenpatti .pc.tp-mine.tp-flip { animation: tp-flip-mine 0.5s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tp-flip-mine { from { transform: rotate(calc((var(--i) - 1) * 7deg)) rotateY(90deg); } }
+.game-teenpatti .tp-hand.packed .pc.tp-mine { filter: grayscale(0.8) brightness(0.6) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
+.game-teenpatti .tp-tag {
+  padding: 3px 12px; border-radius: 999px; font-size: 0.8rem; white-space: nowrap;
+  background: rgba(8, 10, 31, 0.8); border: 1px solid rgba(232, 197, 116, 0.35); color: rgba(246, 236, 214, 0.8);
+}
+.game-teenpatti .tp-tag b { color: var(--tp-gold); }
+
+/* actions to the right of your cards */
+.game-teenpatti .tp-acts { position: absolute; right: 16px; bottom: 14px; display: flex; gap: 8px; }
+.game-teenpatti .tp-acts .act-btn { min-width: 112px; min-height: 52px; padding: 6px 12px; }
+.game-teenpatti .tp-lbl { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.game-teenpatti .tp-lbl span { font-size: 0.95rem; }
+.game-teenpatti .tp-lbl b { font-size: 0.78rem; font-weight: 700; opacity: 0.8; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* medium screens: cards move left so the buttons fit */
+@media (max-width: 1100px) and (min-aspect-ratio: 4/5) {
+  .game-teenpatti .tp-dock.acting { justify-content: flex-start; padding-left: 20%; }
+  .game-teenpatti .tp-acts .act-btn { min-width: 96px; }
+}
+
+/* phones held upright: buttons sit above your cards in a taller dock */
+@media (max-aspect-ratio: 4/5) {
+  .game-teenpatti .stage { bottom: calc(var(--ch) * 1.05 + 128px); }
+  .game-teenpatti .dock { height: calc(var(--ch) * 1.05 + 128px); }
+  .game-teenpatti .emote-fab { bottom: calc(var(--ch) * 1.05 + 184px); }
+  .game-teenpatti .tp-dock { flex-direction: column; justify-content: flex-end; align-items: center; }
+  .game-teenpatti .tp-acts {
+    position: static; order: -1; width: calc(100% - 12px); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; margin-bottom: 6px;
+  }
+  .game-teenpatti .tp-acts .act-btn { min-width: 0; min-height: 48px; padding: 4px 6px; }
+  .game-teenpatti .tp-lbl { min-width: 0; max-width: 100%; }
+  .game-teenpatti .tp-lbl span { font-size: 0.8rem; line-height: 1.05; }
+  .game-teenpatti .tp-lbl b { font-size: 0.7rem; max-width: 100%; }
+  .game-teenpatti .pc.tp-mine { width: calc(var(--cw) * 1.05); height: calc(var(--cw) * 1.05 * 1.4); }
+  .game-teenpatti .tp-cards { height: calc(var(--cw) * 1.05 * 1.4); }
+  .game-teenpatti .tp-said { top: 88%; font-size: 0.76rem; max-width: 86%; }
+  .game-teenpatti .tp-potplate { padding: 4px 10px 5px; }
+  .game-teenpatti .tp-potplate b { font-size: 1.05rem; }
+  .game-teenpatti .tp-potplate small { display: none; }
+  .game-teenpatti .tp-state, .game-teenpatti .tp-handname { font-size: 0.64rem; padding: 1px 6px; }
+}
+
+/* landscape phones: short screens */
+@media (max-height: 520px) {
+  .game-teenpatti .tp-acts { bottom: 6px; gap: 5px; }
+  .game-teenpatti .tp-acts .act-btn { min-width: 92px; min-height: 44px; padding: 3px 8px; }
+  .game-teenpatti .tp-hand { padding-bottom: 2px; }
+  .game-teenpatti .tp-tag { font-size: 0.7rem; padding: 2px 8px; }
+  .game-teenpatti .tp-dock.acting { justify-content: flex-start; padding-left: 6%; }
+  .game-teenpatti .tp-said { display: none; }
+  .game-teenpatti .tp-potplate { padding: 3px 10px 4px; }
+  .game-teenpatti .tp-potplate b { font-size: 1rem; }
+  .game-teenpatti .tp-potplate small { display: none; }
+  .game-teenpatti .felt-panel.tp-banner { padding: 6px 12px 8px; }
+  .game-teenpatti .tp-bn-text { font-size: 0.88rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-teenpatti .pc.tp-flip, .game-teenpatti .pc.tp-mine.tp-flip, .game-teenpatti .tp-said { animation: none; }
+}

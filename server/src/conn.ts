@@ -1,5 +1,6 @@
 import type { WebSocket } from 'ws';
 import { CONFIG } from './config';
+import { visitBeat, visitStart, type Device } from './count';
 import { one, q } from './db';
 import { verifyCrazyToken } from './crazy';
 import { createPrivate, doubleWin, joinPrivate, joinQueue, leaveQueue, queueState, startPrivate, startSolo } from './lobby';
@@ -89,8 +90,8 @@ const RPC: Record<string, Handler> = {
   },
   'table.double': async (s, a) => { const c = await doubleWin(s, a?.tableId); refreshMe(s); return c; },
 
-  'private.create': (s, a) => { const t = createPrivate(s, a?.game, a?.variant); return t.opts.code; },
-  'private.join': (s, a) => { joinPrivate(s, a?.code); return null; },
+  'private.create': (s, a) => { const t = createPrivate(s, a?.game, a?.variant); refreshMe(s); return t.opts.code; },
+  'private.join': (s, a) => { joinPrivate(s, a?.code); refreshMe(s); return null; },
   'private.start': async (s) => { await startPrivate(s); return null; },
 
   'shop.buy': async (s, a) => { await buyItem(s.player, String(a?.item ?? '')); refreshMe(s); return null; },
@@ -141,7 +142,7 @@ async function publicProfile(id: string) {
 }
 
 /** Wires one WebSocket connection. */
-export function handleConnection(ws: WebSocket, ip: string): void {
+export function handleConnection(ws: WebSocket, ip: string, device: Device): void {
   const n = (perIp.get(ip) ?? 0) + 1;
   if (n > CONFIG.maxConnPerIp) { ws.close(1008, 'too many connections'); return; }
   perIp.set(ip, n);
@@ -173,13 +174,14 @@ export function handleConnection(ws: WebSocket, ip: string): void {
         const crazy = msg.crazyToken ? await verifyCrazyToken(msg.crazyToken) : null;
         const { player, token } = await authenticate({ token: msg.token, crazy: crazy ?? undefined, ip });
         await ensureMissions(player);
-        session = { id: nextId++, ws, ip, player, tableId: null, queue: null, platform: String(msg.platform ?? 'web').slice(0, 10), send };
+        session = { id: nextId++, ws, ip, player, tableId: null, queue: null, platform: String(msg.platform ?? 'web').slice(0, 10), device, send };
         const old = registerSession(session);
         if (old) { old.send({ t: 'kicked', reason: 'other_device' }); old.tableId = null; old.ws.close(); }
         const t = tourneyTableFor(player.id) ?? findSeatedTable(player.id);
         if (t) session.tableId = t.id;
         send({ t: 'welcome', token, me: meView(player, session.tableId), now: now(), config: { name: CONFIG.gameName, turnMs: CONFIG.turnMs, bidMs: CONFIG.bidMs, adRewardsLeft: meView(player, null).adRewardsLeft } });
         if (t) t.rejoin(player.id);
+        visitStart(session, msg.from);
       } catch (e) {
         send({ t: 'kicked', reason: e instanceof GameError ? e.message : 'server' });
         if (!(e instanceof GameError)) console.error('hello failed', e);
@@ -187,6 +189,8 @@ export function handleConnection(ws: WebSocket, ip: string): void {
       }
       return;
     }
+
+    if (msg.t === 'here') { if (session) visitBeat(session, msg.s, msg.n); return; }
 
     if (msg.t === 'rpc') {
       const id = Number(msg.id) || 0;

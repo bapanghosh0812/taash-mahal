@@ -5,6 +5,7 @@ import { getSetting, one, q, setSetting } from './db';
 import { applyCoins, cachedPlayer } from './players';
 import { onlineCount, sessionOf } from './sessions';
 import { Table } from './table';
+import { reportPdf, sendReport } from './report/nightly';
 import { createTourney, startNow } from './tournaments';
 import { ITEM } from '../../shared/src/cosmetics';
 import type { TourneyKind } from '../../shared/src/tourney';
@@ -44,6 +45,19 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse, pat
     }
     if (req.method === 'GET' && path === '/admin/flags') {
       return json(res, 200, await q('SELECT f.*, p.name FROM flags f LEFT JOIN players p ON p.id=f.player_id ORDER BY f.at DESC LIMIT 200'));
+    }
+    // the daily report: look at any day, or mail it to the owner (REPORT_TO) now
+    const rep = path.match(/^\/admin\/report\/(\d{4}-\d{2}-\d{2})(\/send)?$/);
+    if (rep && !Number.isNaN(Date.parse(rep[1]))) {
+      if (rep[2]) {
+        if (req.method !== 'POST') return json(res, 405, { error: 'POST' });
+        await sendReport(rep[1]);
+        return json(res, 200, { ok: true });
+      }
+      const pdf = await reportPdf(rep[1]);
+      res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="Taash-Mahal-${rep[1]}.pdf"`, 'cache-control': 'no-store' });
+      res.end(pdf);
+      return;
     }
     if (req.method === 'GET' && path === '/admin/tournaments') {
       return json(res, 200, await q('SELECT id, kind, title, status, opens_at, starts_at, entry, max_players, min_tier, result FROM tournaments ORDER BY starts_at DESC LIMIT 50'));

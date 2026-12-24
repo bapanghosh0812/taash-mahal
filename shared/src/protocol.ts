@@ -7,8 +7,10 @@ export const PROTOCOL_VERSION = 2;
 
 /** Client -> server */
 export type ClientMsg =
-  | { t: 'hello'; v: number; token?: string; crazyToken?: string; name?: string; platform?: string; lang?: string }
+  | { t: 'hello'; v: number; token?: string; crazyToken?: string; name?: string; platform?: string; lang?: string; from?: string }
   | { t: 'rpc'; id: number; m: string; a?: unknown }
+  /** only from the game's own page: seconds the game was in use since the last time, by game ("lobby" outside a table), and practice games finished */
+  | { t: 'here'; s: Record<string, number>; n?: Record<string, number> }
   | { t: 'ping'; at: number };
 
 /** Server -> client */

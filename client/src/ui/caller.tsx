@@ -2,6 +2,9 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { sfx } from '../audio';
 import { act } from '../net';
+import { PORTAL } from '../portal';
+import { platform } from '../platform';
+import { localTable } from '../practice';
 import { lang, setLang, tr, type Lang } from '../i18n';
 import { saveSettings, serverNow, settings } from '../store';
 import type { Story } from '../boards/say';
@@ -28,6 +31,10 @@ export function Caller({ view, story, k, left, secs }: { view: TableView; story:
   );
 }
 
+/** The end of a round is a natural break: on a portal an ad may run before the next one, but not while someone is still learning. */
+let going = false;
+async function goOn(view: TableView) { if (going) return; going = true; sfx.click(); const lt = localTable(); if (PORTAL && lt && !lt.o.learn && view.turn < 0) await platform.adBreak('next'); going = false; if (!lt || lt === localTable()) void act('table.next'); }
+
 /** A finished round stays up until the player taps this. With other people at the table it also shows who is ready and the time left. */
 export function GoOn({ view, label, children }: { view: TableView; label: string; children?: ComponentChildren }) {
   const r = view.rest!; const [, tick] = useState(0); const done = r.done.includes(view.you), many = r.need.length > 1;
@@ -36,7 +43,7 @@ export function GoOn({ view, label, children }: { view: TableView; label: string
   return (
     <div class="go-on">
       {children}
-      <button class="btn green" disabled={done} onClick={() => { sfx.click(); void act('table.next'); }}>{done ? tr('Waiting for the others', 'Baaki logon ka intezaar') : label}<Icon name="next" size={22} /></button>
+      <button class="btn green" disabled={done} onClick={() => void goOn(view)}>{done ? tr('Waiting for the others', 'Baaki logon ka intezaar') : label}<Icon name="next" size={22} /></button>
       {(many || left > 0) && <small>{many ? tr(`${r.done.length} of ${r.need.length} ready`, `${r.need.length} mein se ${r.done.length} taiyar`) : ''}{many && left ? ', ' : ''}{left ? tr(`goes on in ${left}s`, `${left}s mein khud aage`) : ''}</small>}
     </div>
   );
@@ -48,6 +55,11 @@ const SPEED_NOTE = (s: Speed): string => ({ step: tr('Every computer move waits 
 export function SpeedPick({ note = true }: { note?: boolean }) {
   const now = settings.value.speed;
   return <><div class="seg speed-seg" role="radiogroup" aria-label={tr('Speed of play', 'Khel ki raftaar')}>{(['step', 'easy', 'normal', 'fast'] as Speed[]).map((s) => <button key={s} role="radio" aria-checked={now === s} class={now === s ? 'on' : ''} onClick={() => { sfx.click(); saveSettings({ speed: s }); void act('table.pace', { speed: s }); }}>{SPEED_NAME(s)}</button>)}</div>{note && <p class="small">{SPEED_NOTE(now)}</p>}</>;
+}
+/** Cards for tired eyes: matt cream by default, brighter for sunlight, dark for the evening. */
+export function CardsPick() {
+  const now = settings.value.cards, P = [['soft', tr('Soft', 'Halke')], ['bright', tr('Bright', 'Chamakdar')], ['dark', tr('Dark', 'Gehre')]] as const;
+  return <div class="seg" role="radiogroup" aria-label={tr('Cards', 'Patte')}>{P.map(([k, n]) => <button key={k} role="radio" aria-checked={now === k} class={now === k ? 'on' : ''} onClick={() => { sfx.click(); saveSettings({ cards: k }); }}>{n}</button>)}</div>;
 }
 export function LangPick() {
   return <div class="seg" role="radiogroup" aria-label="Language">{([['hi', 'Hinglish'], ['en', 'English']] as [Lang, string][]).map(([l, n]) => <button key={l} role="radio" aria-checked={lang.value === l} class={lang.value === l ? 'on' : ''} onClick={() => { sfx.click(); setLang(l); }}>{n}</button>)}</div>;

@@ -36,7 +36,9 @@ export interface BoardDef {
   Scene: FunctionComponent<BoardProps>;
   Dock: FunctionComponent<BoardProps>;
   /** a short line under a seat's name: bid and tricks, chips, cards left, points */
-  seatNote?: (t: TableView, seat: number) => ComponentChildren;
+  seatNote?: (t: TableView, seat: number, short?: boolean) => ComponentChildren;
+  /** out of this hand (packed, folded): their name goes quiet on a phone */
+  isOut?: (t: TableView, seat: number) => boolean;
   /** what the players round the table do about this event: throw a card, cheer, look */
   react?: (t: TableView, prev: TableView | null, s: Stage, rel: (seat: number) => number) => void;
   /** what to do now, shown above the dock when it is your turn */

@@ -3,11 +3,13 @@ import { settings } from './store';
 /** Small synthesized sound effects (no audio files to download). */
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = false;
-export const setAdMute = (m: boolean) => { muted = m; };
+const quiet = new Set<string>();
+/** Silence while an ad runs or nobody is looking. Each reason is taken back on its own. */
+export const setMute = (on: boolean, why = 'ad') => { if (on) quiet.add(why); else quiet.delete(why); if (ctx) void (quiet.size ? ctx.suspend() : ctx.resume()).catch(() => {}); if (on && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); };
+export const isQuiet = () => quiet.size > 0;
 
 function ac(): AudioContext | null {
-  if (!settings.value.sound || muted) return null;
+  if (!settings.value.sound || quiet.size) return null;
   if (!ctx) {
     try {
       ctx = new AudioContext();

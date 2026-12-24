@@ -1,6 +1,6 @@
 import type { GameId } from '../../../shared/src/games/types';
 /** The village or city each game is played in, with its name board in the script used there. */
-export interface PlaceInfo { id: string; game: GameId | null; local: string; hindi: string; name: string; kind: 'gram' | 'city'; where: string; blurb: string }
+export interface PlaceInfo { id: string; game: GameId | null; local: string; hindi: string; name: string; kind: 'gram' | 'city'; where: string; blurb: string; /** the time of day on its small picture; evening when not said */ photo?: string }
 export const PLACES: PlaceInfo[] = [
   { id: 'bishnupur', game: 'callbreak', local: 'বিষ্ণুপুর', hindi: 'बिष्णुपुर', name: 'Bishnupur', kind: 'gram', where: 'Bankura, West Bengal', blurb: 'Terracotta temples, red earth and clay horses' },
   { id: 'kolkata', game: 'twentynine', local: 'কলকাতা', hindi: 'कोलकाता', name: 'Kolkata', kind: 'city', where: 'West Bengal', blurb: 'Trams, taxis and tea in an old north Kolkata lane' },
@@ -17,4 +17,4 @@ export const placeOfGame = (g: GameId) => PLACES.find((p) => p.game === g)!;
 /** table level 0..4 is a time of day */
 export const MOOD_OF_LEVEL = ['subah', 'dopahar', 'shaam', 'raat', 'jashn'];
 /** the picture of each game's place, by time of day */
-export const photoOf = (g: GameId | 'agra', mood = 'shaam') => new URL(`${import.meta.env.BASE_URL}photos/${g === 'agra' ? 'agra' : placeOfGame(g).id}-${mood}.webp`, document.baseURI).href;   // a full address, because styles count from their own file
+export const photoOf = (g: GameId | 'agra', mood?: string) => new URL(`${import.meta.env.BASE_URL}photos/${g === 'agra' ? 'agra' : placeOfGame(g).id}-${mood ?? (g === 'agra' ? undefined : placeOfGame(g).photo) ?? 'shaam'}.webp`, document.baseURI).href;   // a full address, because styles count from their own file

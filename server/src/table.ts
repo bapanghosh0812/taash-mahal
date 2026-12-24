@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { CONFIG } from './config';
+import { bump } from './count';
 import { q } from './db';
 import { FairRng } from './fair';
 import { sessionOf } from './sessions';
@@ -10,7 +11,7 @@ import type { GameId, GameModule, GameOpts, GameResult } from '../../shared/src/
 import type { MatchResult, SeatView, TableEvent, TableKind, TableView } from '../../shared/src/protocol';
 import type { TableTier } from '../../shared/src/economy';
 import type { TourneyKind } from '../../shared/src/tourney';
-import { levelOf, type Player } from './players';
+import { levelOf, meView, type Player } from './players';
 import { GATE_SOLO_MS, RATE, asSpeed, thinkMs, type Speed } from '../../shared/src/pace';
 import { newCounters, trackEvent, type SeatCounters } from '../../shared/src/gamestats';
 
@@ -30,6 +31,8 @@ export interface SeatState {
   speed?: Speed;
   /** per-match counters for stats and missions */
   c: SeatCounters;
+  /** plays on the game's own page: the finished game is counted for the daily report */
+  web?: boolean;
 }
 
 export interface TableOptions {
@@ -50,7 +53,7 @@ export interface TableOptions {
 export function seatFromPlayer(p: Player, ip: string | null): SeatState {
   return {
     playerId: p.id, name: p.name, avatar: p.avatar, frame: p.equip.frame, rp: p.rp, level: levelOf(p), title: p.title,
-    bot: false, away: false, timeouts: 0, ip, c: newCounters(),
+    bot: false, away: false, timeouts: 0, ip, c: newCounters(), web: sessionOf(p.id)?.platform === 'web',
   };
 }
 
@@ -275,6 +278,7 @@ export class Table {
       return;
     }
     if (this.kind === 'solo' && !this.ended) {
+      this.seats[i]!.away = true;
       this.apply(i, { t: 'resign' }, 'leave');
       return;
     }
@@ -306,6 +310,10 @@ export class Table {
     this.ended = true;
     this.clearTimer();
     const res = this.mod.result(this.s);
+    // for the daily report: who stayed to the end (a Solitaire game that was not won was given up)
+    const web = this.seats.filter((s) => s?.web);
+    for (const s of web) bump(`${s!.away || (this.game === 'solitaire' && !res.won) ? 'left' : 'done'}:${this.kind}`, this.game);
+    if (web.length > 1) bump('together', this.game);
     const seatsInOrder = res.order.map((i) => this.seats[i]!);
     let result: MatchResult | null = null;
     try {
@@ -334,7 +342,7 @@ export class Table {
     Table.all.delete(this.id);
     for (const i of this.humanSeats()) {
       const sess = sessionOf(this.seats[i]!.playerId);
-      if (sess?.tableId === this.id) { sess.tableId = null; sess.send({ t: 'tableGone', reason: this.ended ? 'ended' : 'closed' }); }
+      if (sess?.tableId === this.id) { sess.tableId = null; sess.send({ t: 'me', me: meView(sess.player, null) }); sess.send({ t: 'tableGone', reason: this.ended ? 'ended' : 'closed' }); }
     }
     this.opts.onDispose?.(this);
   }

@@ -36,7 +36,8 @@ The game opens at http://localhost:5173. Private tables and tournaments need the
 | --- | --- |
 | `shared/` | Code used by both sides: the eight game modules in `shared/src/games/` (rules, computer players, per-seat views), payouts, ranks, coin economy, cosmetics catalog, missions, trophies, tournament brackets, message types |
 | `server/` | Node.js game server: accounts, coin ledger, tables, matchmaking, bots, private tables, tournaments, anti-cheat, admin page |
-| `client/` | The game in the browser. `three/stage.ts` is the live 3D table (cards, chips, dice, people, light); `boards/<game>.tsx` says where each game's pieces lie and shows its controls; `screens/` are the lobby pages. Cards are drawn in code, sounds are made in code |
+| `client/` | The game in the browser. `three/stage.ts` is the live 3D table (cards, chips, dice, people, light); `boards/<game>.tsx` says where each game's pieces lie and shows its controls; `screens/` are the lobby pages. Cards are drawn in code, sounds are made in code. On a phone, `phone.css` gives a simpler screen: one line on top, big cards, the rest in the menu |
+| `tools/` | A small script for the server: switches the nightly report on |
 | `docs/` | The pictures on this page |
 
 ## The nine places
@@ -105,12 +106,21 @@ VITE_SERVER_URL=wss://YOUR-SERVER-DOMAIN
 
 ```bash
 npm --prefix client run build          # -> client/dist          for your own site
+npm --prefix client run build:site     # -> client/dist-site     the game's page on Cloudflare; without VITE_SERVER_URL it plays against the computer
 npm --prefix client run build:poki     # -> client/dist-poki     for Poki
+npm --prefix client run build:gamepix  # -> client/dist-gamepix  for GamePix
+npm --prefix client run build:y8       # -> client/dist-y8       for Y8; needs VITE_Y8_APP_ID and VITE_Y8_GAME_ID in client/.env.y8.local
 npm --prefix client run build:crazy    # -> client/dist-crazy    for CrazyGames
 npm --prefix client run build:offline  # -> client/dist-offline  against the computer, no server
 ```
 
-The portal builds add that portal's SDK script. The first table needs about 5 MB (code, fonts, one place, the people sitting there); other places load when someone goes there.
+The portal builds add that portal's SDK script and play against the computer. `client/src/portal.ts` says which games, places and people each portal gets; `client/gamepix/` holds the pictures that only GamePix uses. The first table needs about 5 MB (code, fonts, one place, the people sitting there); other places load when someone goes there.
+
+## The web page on Cloudflare
+
+`client/wrangler.jsonc` describes the page: only finished files, so visits are free and need no server. Cloudflare builds it from this
+repository on every push to `main` (root folder `client`, build command `npm run build:site`, deploy command `npx wrangler deploy`).
+When the game server runs, add `VITE_SERVER_URL` to the build variables there and build again: cups, private tables and the world list then appear.
 
 ## Put the server online
 
@@ -124,6 +134,24 @@ docker compose up -d --build
 This starts the database, the game server, HTTPS for your domain (so the game can use `wss://`) and a nightly copy of the
 database in `backups/`, one file for each day of the week. Point the domain at the machine before the first start. Poki asks for a privacy statement when a game
 uses its own server: it is served at `https://YOUR-SERVER-DOMAIN/privacy`.
+
+## The daily report
+
+Every night, just after 12 (IST), the server mails its owner a PDF about the day that ended: how many people came and how long they
+stayed, the busiest hours, each game's players, time and finished games, phone or computer, where visits came from, and who came back.
+
+- `server/src/count.ts` counts, `server/src/report/` makes the PDF (no extra package), puts the main numbers into a designed mail (`mail.ts`) and sends it. The page tells the server only how many
+  seconds each game was in use (`client/src/count.ts`); portal builds do not contain that code, so portal players are not in the report.
+- Mail goes through [Resend](https://resend.com) (free up to 3,000 mails a month). Without a domain of your own it can send to one address only: the one the Resend
+  account was opened with, and from Resend's own test address (the name shown is Taash Mahal). With a domain of your own, verify it there and set
+  `REPORT_FROM=Taash Mahal <report@your-domain>`. Make an API key with "Sending access" there, then run this on the server and paste the key when it asks:
+
+```bash
+sh tools/report-mail.sh
+```
+
+- The admin page opens the report of any day, and can mail it at once.
+- To see how many people one of your own links brings, add `?utm_source=instagram` (or `whatsapp`, `youtube` and so on) to it.
 
 ## Fair play and anti-cheat
 

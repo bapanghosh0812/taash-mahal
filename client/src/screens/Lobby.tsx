@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { lastGame, me, pickGame, queue, screen, serverNow, setLastGame, settings, saveSettings } from '../store';
+import { lastGame, me, pickGame, queue, screen, serverNow, setLastGame, settings, saveSettings, toast } from '../store';
 import { act } from '../net';
 import { sfx } from '../audio';
 import { platform } from '../platform';
 import { Avatar, Btn, CoinIcon, Coins, Countdown, Modal, RankBadge, fmt, short } from '../ui/bits';
 import { Art, Icon } from '../ui/icons';
 import { PlaceBoard } from '../ui/placeboard';
-import { bookOf } from '../khaas/core';
+import { bookOf, faceOf } from '../khaas/core';
 import { startLearning, startPractice } from '../practice';
 import { lessonOf } from '../learn';
 import { lang, setLang, tr } from '../i18n';
@@ -16,7 +16,10 @@ import { DAILY_BONUS, PAYOUT, REFILL_BELOW, REFILL_COINS, TABLES, levelFromXp, t
 import { GAME_INFO, GAMES, SOLITAIRE_REWARD, VARIANTS, gameInfo, variantOpts } from '../../../shared/src/games';
 import type { GameId } from '../../../shared/src/games/types';
 import { TIERS, tierIndex, tierOf, tierProgress } from '../../../shared/src/ranks';
-import { ITEM } from '../../../shared/src/cosmetics';
+import { ALONE, FREE_SEATS, OWN_PAGE, PORTAL, VIDEOS, prizeAt } from '../portal';
+import { startDaily } from '../practice';
+import { dailyOf } from '../khaas/core';
+import { today } from '../khaas/deals';
 import type { TourneyView } from '../../../shared/src/protocol';
 import { box, clearPieces, stage } from '../three/host';
 import { MOOD_OF_LEVEL, PLACES, placeOfGame, photoOf } from '../three/places';
@@ -30,6 +33,7 @@ const STOPS = GAME_INFO.map((g) => g.id);
 /** What the top finisher takes home at a table, by how the game pays. */
 export function winUpTo(game: GameId, entry: number): number {
   const kind = GAMES[game].payout;
+  if (FREE_SEATS) return prizeAt(TABLES.find((t) => t.entry === entry)?.id ?? '', kind === 'team')[0];
   if (kind === 'team') return Math.round(entry * 1.8);
   if (kind === 'chips') return entry * gameInfo(game).seats;
   return Math.round(entry * PAYOUT[0]);
@@ -45,10 +49,10 @@ export function useBackdrop(game: GameId | null, place: string, dim = false): bo
     void (async () => {
       const g = game ?? 'callbreak'; const n = gameInfo(g).seats; const base = PLACES.findIndex((p) => p.id === place) * 3;
       await Promise.all([st.setTable(g, eq?.table ?? 'table.green.teak'), st.setPlace(place), st.setSeats(n === 1 ? [null] : Array.from({ length: n }, (_, i) => (i ? { avatar: base + i } : null)))]).catch((e) => console.warn(e));
-      if (off) return; st.setMood(moodNow(), true); st.setDeck(BOARDS[g].deck ?? 'std', String(ITEM[eq?.face ?? 'face.classic']?.p.face ?? 'classic'), eq?.back ?? 'back.jali.royal'); st.show(lobbyPieces(g, box.value.tall), true); setReady(true);
+      if (off) return; st.setMood(moodNow(), true); st.setDeck(BOARDS[g].deck ?? 'std', faceOf(g, eq?.face ?? 'face.classic'), eq?.back ?? 'back.jali.royal'); st.show(lobbyPieces(g, box.value.tall), true); setReady(true);
     })(); return () => { off = true; };
   }, [st, game, place]);
-  useEffect(() => { if (!st) return; const tall = box.value.tall; st.look(dim ? { yaw: .25, dep: 3, dist: 1.12, ey: 0, fov: 0 } : tall ? { yaw: 0, dep: -4, dist: 1.02, ey: -1, fov: 0, sy: .20 } : { yaw: -.06, dep: -4, dist: 1.14, ey: -1.5, fov: -2, sx: .13, sy: .10 }); const i = setInterval(() => { if (!document.hidden) st.idle(); }, 2600); return () => { clearInterval(i); st.look({}); }; }, [st, dim, box.value.tall]);
+  useEffect(() => { if (!st) return; const tall = box.value.tall; st.look(dim ? { yaw: .25, dep: 3, dist: 1.12, ey: 0, fov: 0 } : tall ? { yaw: 0, dep: -4, dist: 1.02, ey: -1, fov: 0, sy: box.value.phone ? .16 : .20 } : { yaw: -.06, dep: -4, dist: 1.14, ey: -1.5, fov: -2, sx: .13, sy: .10 }); const i = setInterval(() => { if (!document.hidden) st.idle(); }, 2600); return () => { clearInterval(i); st.look({}); }; }, [st, dim, box.value.tall]);
   return ready;
 }
 
@@ -59,10 +63,12 @@ export function Lobby() {
   const [tourneys, setTourneys] = useState<TourneyView[]>([]);
   const [game, setGame] = useState<GameId>(lastGame.value);
   const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => { void act<TourneyView[]>('tourney.list').then((t) => t && setTourneys(t)); }, []);
+  useEffect(() => { if (!ALONE) void act<TourneyView[]>('tourney.list').then((t) => t && setTourneys(t)); }, []);
   useEffect(() => { if (m.dailyReady && !dailyShown && m.stats.games > 0) { dailyShown = true; const i = setTimeout(() => { if (!pickGame.value) setDaily(true); }, 900); return () => clearTimeout(i); } }, []);
   const place = placeOfGame(game); const ready = useBackdrop(game, place.id); const info = gameInfo(game);
   const fresh = !settings.value.learned.includes(game);
+  /** Play: on a portal a game nobody has played here yet starts at once, at the first table; after that the player chooses. */
+  const play = async () => { sfx.click(); setLastGame(game); if (!PORTAL || bookOf(game).played) { pickGame.value = game; return; } const r = game === 'solitaire' ? await act('solo.start', { draw: 1 }) : m.coins >= (FREE_SEATS ? 0 : TABLES[0].entry) ? await act('queue.join', { game, tableId: TABLES[0].id }) : null; if (r === null && screen.value === 'lobby') pickGame.value = game; };
   const go = (g: GameId) => { if (g === game) return; sfx.click(); setLastGame(g); setGame(g); };
   const step = (d: number) => go(STOPS[(STOPS.indexOf(game) + d + STOPS.length) % STOPS.length]);
   useEffect(() => { const el = strip.current?.querySelector('.stop.on') as HTMLElement | null; el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }, [game]);
@@ -73,7 +79,8 @@ export function Lobby() {
   const lvl = levelFromXp(m.xp);
   const missionsReady = m.missions.filter((x) => !x.claimed && x.progress >= x.target).length;
   const nextT = tourneys.filter((t) => t.status === 'open' || t.status === 'upcoming' || t.status === 'running').sort((a, b) => a.startsAt - b.startsAt)[0];
-  const b = box.value;
+  const b = box.value; const ph = b.phone;
+  const deal = () => { sfx.click(); setLastGame(game); startDaily(game); };
 
   return (
     <div class={`lobby ${b.tall ? 'tall' : 'wide'} ${b.low ? 'low' : ''}`}>
@@ -82,31 +89,42 @@ export function Lobby() {
 
       <header class="lb-top">
         <button class="me-chip" onClick={() => { sfx.click(); screen.value = 'profile'; }} aria-label="Your profile">
-          <Avatar avatar={m.avatar} frame={m.equip.frame} size={b.low ? 44 : 58} />
-          <span class="mc-tx"><b>{m.name}</b><span class="mc-lv"><i><em style={{ width: `${(lvl.into / lvl.need) * 100}%` }} /></i>Level {lvl.level}</span></span>
+          <Avatar avatar={m.avatar} frame={m.equip.frame} size={ph ? 38 : b.low ? 44 : 58} />
+          <span class="mc-tx"><b>{m.name}</b><span class="mc-lv">{!ph && <i><em style={{ width: `${(lvl.into / lvl.need) * 100}%` }} /></i>}Level {lvl.level}</span></span>
         </button>
         {b.W >= 900 && <button class="rank-chip" onClick={() => { sfx.click(); screen.value = 'leaders'; }}><RankBadge rp={m.rp} /><i class="thin"><em style={{ width: `${tierProgress(m.rp) * 100}%` }} /></i></button>}
         <div class="lb-right">
           <button class="coin-pill" onClick={() => { sfx.click(); setRefill(true); }} aria-label="Get coins"><CoinIcon size={26} /><b>{b.W < 420 ? short(m.coins) : fmt(m.coins)}</b><span class="cp-plus"><Icon name="plus" size={15} /></span></button>
-          <button class="hbtn lang-b" onClick={() => { sfx.click(); setLang(lang.value === 'hi' ? 'en' : 'hi'); }} aria-label="Language" title="Hinglish / English"><b>{lang.value === 'hi' ? 'हिं' : 'En'}</b></button>
-          {b.W >= 520 && <button class="hbtn" onClick={() => saveSettings({ sound: !settings.value.sound })} aria-label={settings.value.sound ? 'Mute' : 'Sound on'}><Icon name={settings.value.sound ? 'sound' : 'mute'} /></button>}
+          {!ph && <button class="hbtn lang-b" onClick={() => { sfx.click(); setLang(lang.value === 'hi' ? 'en' : 'hi'); }} aria-label="Language" title="Hinglish / English"><b>{lang.value === 'hi' ? 'हिं' : 'En'}</b></button>}
+          {!ph && b.W >= 520 && <button class="hbtn" onClick={() => saveSettings({ sound: !settings.value.sound })} aria-label={settings.value.sound ? 'Mute' : 'Sound on'}><Icon name={settings.value.sound ? 'sound' : 'mute'} /></button>}
           <button class="hbtn" onClick={() => { sfx.click(); screen.value = 'settings'; }} aria-label="Settings"><Icon name="gear" /></button>
         </div>
       </header>
 
       <section class="here" key={game}>
-        <PlaceBoard id={place.id} />
+        {!ph && <PlaceBoard id={place.id} />}
         <h1>{info.name}</h1>
         <p class="here-tag">{w(info.tagline)}</p>
-        <p class="here-meta">{info.seats === 1 ? tr('Just you', 'Sirf tum') : tr(`${info.seats} players`, `${info.seats} khiladi`)}, {tr(`about ${GAMES[game].minutes} min`, `lagbhag ${GAMES[game].minutes} min`)}</p>
+        <p class="here-meta">{info.seats === 1 ? tr('Just you', 'Sirf tum') : tr(`${info.seats} players`, `${info.seats} khiladi`)}, {tr(`about ${GAMES[game].minutes} min`, `lagbhag ${GAMES[game].minutes} min`)}{ph && <>, {place.name}</>}</p>
         <div class="here-go">
-          <button class="play-btn" onClick={() => { sfx.click(); pickGame.value = game; }}>{tr('Play', 'Khelo')}</button>
+          <button class="play-btn" onClick={() => void play()}>{tr('Play', 'Khelo')}</button>
           {fresh && lessonOf(game) && <button class="learn-btn" onClick={() => { sfx.click(); setLastGame(game); startLearning(game, lessonOf(game)!.opts); }}><Icon name="bulb" size={24} /><span>{tr('First time?', 'Pehli baar?')}<b>{tr('Learn by playing', 'Khel ke seekho')}</b></span></button>}
-          <button class="hbtn big" aria-label={tr(`How to play ${info.name}`, `${info.name} kaise khelte hain`)} title={tr('How to play', 'Kaise khelte hain')} onClick={() => { sfx.click(); screen.value = 'rules'; }}><Icon name="book" size={26} /></button>
+          {ph && !(fresh && lessonOf(game)) && ALONE && <button class="learn-btn" onClick={deal}><Icon name="cards" size={22} /><span><b>{game === 'ludo' ? tr("Today's dice", 'Aaj ke paase') : tr("Today's deal", 'Aaj ki deal')}</b></span></button>}
+          {!ph && <button class="hbtn big" aria-label={tr(`How to play ${info.name}`, `${info.name} kaise khelte hain`)} title={tr('How to play', 'Kaise khelte hain')} onClick={() => { sfx.click(); screen.value = 'rules'; }}><Icon name="book" size={26} /></button>}
         </div>
       </section>
 
-      <aside class="lb-side">
+      {ALONE && !ph && <aside class="lb-side">
+        <button class="ticket" onClick={deal}>
+          <Art name="letter" size={64} /><em>{tr('Today', 'Aaj')}</em>
+          <span><b>{game === 'ludo' ? tr("Today's dice", 'Aaj ke paase') : tr("Today's deal", 'Aaj ki deal')}</b><small>{dailyOf(game)[today()] ? tr('Played today, try again', 'Aaj khel liya, phir khelo') : tr('The same for everyone today', 'Aaj sabke liye ek jaisi')}</small></span>
+        </button>
+        <button class="ticket blue" onClick={() => setRefill(true)}>
+          <Art name="chest" size={64} /><em>Coins</em>
+          <span><b>{tr('Free coins', 'Free coin')}</b><small>{OWN_PAGE || !VIDEOS ? tr('Daily pot and missions', 'Gullak aur mission') : tr('Daily pot, missions and videos', 'Gullak, mission aur video')}</small></span>
+        </button>
+      </aside>}
+      {!ALONE && <aside class="lb-side">
         <button class="ticket" onClick={() => { sfx.click(); screen.value = 'tourneys'; }}>
           <Art name="trophy" size={64} /><em>{nextT?.status === 'running' ? tr('Live cup', 'Live cup') : tr('Cups', 'Cup')}</em>
           <span><b>{nextT ? nextT.title : 'Tournaments'}</b><small>{nextT ? (nextT.status === 'running' ? tr('Live now', 'Abhi chal raha hai') : <Countdown at={nextT.startsAt - (serverNow() - Date.now())} prefix={tr('Starts in ', 'Shuru hoga: ')} />) : tr('Weekly, monthly and yearly cups', 'Hafte, mahine aur saal ke cup')}</small></span>
@@ -115,7 +133,7 @@ export function Lobby() {
           <Art name="friends" size={64} /><em>{tr('Friends', 'Dost')}</em>
           <span><b>{tr('Play with friends', 'Doston ke saath')}</b><small>{tr('Open a table, share the code', 'Table kholo, code bhejo')}</small></span>
         </button>
-      </aside>
+      </aside>}
 
       <div class="journey">
         <button class="j-arrow" aria-label="Previous game" onClick={() => step(-1)}><Icon name="back" size={30} /></button>
@@ -123,7 +141,7 @@ export function Lobby() {
           {STOPS.map((id) => { const p = placeOfGame(id); return (
             <button class={'stop' + (id === game ? ' on' : '')} key={id} onClick={() => (id === game ? (pickGame.value = game) : go(id))} aria-label={`${gameInfo(id).name}, ${p.name}`}>
               <span class="st-pic"><img src={photoOf(id)} alt="" loading="lazy" draggable={false} /></span>
-              <b>{gameInfo(id).name}</b><small>{p.name}</small>
+              <b>{gameInfo(id).name}</b>{!ph && <small>{p.name}</small>}
             </button>
           ); })}
         </div>
@@ -152,7 +170,7 @@ function TableSheet({ game, onRefill }: { game: GameId; onRefill: () => void }) 
   const close = () => (pickGame.value = null);
   const [busy, setBusy] = useState(false);
   const join = async (t: TableTier) => {
-    if (m.coins < t.entry) { if (m.coins < REFILL_BELOW) onRefill(); else sfx.error(); return; }
+    if (!FREE_SEATS && m.coins < t.entry) { if (m.coins < REFILL_BELOW) onRefill(); else sfx.error(); return; }
     setLastGame(game); setBusy(true);
     const r = await act('queue.join', { game, tableId: t.id });
     setBusy(false); if (r !== null) close();
@@ -163,7 +181,7 @@ function TableSheet({ game, onRefill }: { game: GameId; onRefill: () => void }) 
   const practice = () => { setLastGame(game); close(); startPractice(game, variantOpts(game, kind)); };
   const solo = async (draw: 1 | 3) => { setLastGame(game); setBusy(true); const r = await act('solo.start', { draw }); setBusy(false); if (r !== null) close(); };
   const friends = async () => { setLastGame(game); const code = await act<string>('private.create', { game, variant: kind }); if (code) close(); };
-  const pay = GAMES[game].payout === 'chips' ? tr('Your entry becomes your chips, and you take home what you end with.', 'Entry ke chips milte hain, aakhir mein jitne bache utne tumhare.') : GAMES[game].payout === 'team' ? tr('Partners sit opposite. Both winners take 1.8 times the entry.', 'Partner saamne baithta hai. Jeetne wale dono ko entry ka 1.8 guna.') : tr('First place takes 2.4 times the entry, second gets 1.2 times.', 'Pehle number ko entry ka 2.4 guna, doosre ko 1.2 guna.');
+  const pay = FREE_SEATS ? (GAMES[game].payout === 'team' ? tr('Free to sit. Partners sit opposite, and both winners get coins for the shop.', 'Baithna free hai. Partner saamne baithta hai, jeetne wale dono ko dukaan ke liye coin.') : tr('Free to sit. First and second place get coins for the shop.', 'Baithna free hai. Pehle aur doosre number ko dukaan ke liye coin.')) : GAMES[game].payout === 'chips' ? tr('Your entry becomes your chips, and you take home what you end with.', 'Entry ke chips milte hain, aakhir mein jitne bache utne tumhare.') : GAMES[game].payout === 'team' ? tr('Partners sit opposite. Both winners take 1.8 times the entry.', 'Partner saamne baithta hai. Jeetne wale dono ko entry ka 1.8 guna.') : tr('First place takes 2.4 times the entry, second gets 1.2 times.', 'Pehle number ko entry ka 2.4 guna, doosre ko 1.2 guna.');
   return (
     <Modal title={game === 'solitaire' ? tr('Choose a deal', 'Kaun sa khelna hai?') : tr(`Choose a ${info.name} table`, `${info.name}: table chuno`)} onClose={close} wide class="table-sheet"><div class={'ts-body' + (fresh ? ' fresh' : '')}>
       {game === 'solitaire' ? (
@@ -178,11 +196,11 @@ function TableSheet({ game, onRefill }: { game: GameId; onRefill: () => void }) 
       ) : (
         <div class="tiers">
           {TABLES.map((t) => {
-            const locked = TIERS.indexOf(tier) < tierIndex(t.minRank); const poor = m.coins < t.entry;
+            const locked = TIERS.indexOf(tier) < tierIndex(t.minRank); const poor = !FREE_SEATS && m.coins < t.entry;
             return (
               <button class={'tier' + (locked ? ' locked' : '') + (poor && !locked ? ' poor' : '')} key={t.id} disabled={busy} style={{ '--m': `url(${photoOf(game, MOOD_OF_LEVEL[t.level])})` } as JSX.CSSProperties} onClick={() => (locked ? sfx.error() : void join(t))}>
-                <i class="t-sky" /><b>{t.name}</b><small>{w(t.blurb)}</small>
-                <span class="t-row">Entry <Coins n={t.entry} /></span><span class="t-win">{tr('Win up to', 'Jeeto')} <Coins n={winUpTo(game, t.entry)} /></span>
+                <i class="t-sky" /><b>{t.name}</b><small>{FREE_SEATS && t.level === 2 ? tr('Lamps are lit, players get better', 'Diye jal gaye, khiladi pakke hue') : FREE_SEATS && t.level === 4 ? tr('Fireworks and the best players', 'Aatishbaazi aur sabse pakke khiladi') : w(t.blurb)}</small>
+                {!FREE_SEATS && <span class="t-row">Entry <Coins n={t.entry} /></span>}<span class="t-win">{FREE_SEATS ? tr('1st place', 'Pehla number') : tr('Win up to', 'Jeeto')} <Coins n={winUpTo(game, t.entry)} /></span>
                 <span class="t-go">{locked ? <><Icon name="lock" size={16} /> {TIERS[tierIndex(t.minRank)].name} rank</> : poor ? tr(`Need ${short(t.entry)} coins`, `${short(t.entry)} coin chahiye`) : tr('Play', 'Khelo')}</span>
               </button>
             );
@@ -192,7 +210,7 @@ function TableSheet({ game, onRefill }: { game: GameId; onRefill: () => void }) 
       <p class="ts-pay">{game === 'solitaire' ? tr(`Free to play. A win pays coins up to ${SOLITAIRE_REWARD.perDay} times a day.`, `Khelna free hai. Din mein ${SOLITAIRE_REWARD.perDay} baar tak jeet pe coin milte hain.`) : pay}</p>
       {kinds && (
         <div class="ts-kinds" role="radiogroup" aria-label="Kind of game for practice and private tables">
-          <span>{tr('For practice and friends', 'Practice aur doston ke liye')}</span>
+          <span>{ALONE ? tr('For practice', 'Practice ke liye') : tr('For practice and friends', 'Practice aur doston ke liye')}</span>
           <div class="seg">{kinds.map((k) => <button key={k.id} role="radio" aria-checked={kind === k.id} class={kind === k.id ? 'on' : ''} onClick={() => { sfx.click(); setKind(k.id); }}>{k.name}</button>)}</div>
           <small>{w(kinds.find((k) => k.id === kind)?.note ?? '')}</small>
         </div>
@@ -201,7 +219,7 @@ function TableSheet({ game, onRefill }: { game: GameId; onRefill: () => void }) 
         {fresh && <p class="ts-first">{tr('First time? Start here, it costs nothing.', 'Pehli baar? Yahan se shuru karo, coin nahi lagte.')}</p>}
         {lessonOf(game) && <button class={'ts-alt learn' + (settings.value.learned.includes(game) ? '' : ' hot')} onClick={() => { setLastGame(game); close(); startLearning(game, lessonOf(game)!.opts); }}><Icon name="bulb" size={30} /><span><b>{tr('Learn by playing', 'Khel ke seekho')}</b><small>{tr('A slow first game with a teacher', 'Dheema pehla game, sikhane wale ke saath')}</small></span></button>}
         <button class="ts-alt" onClick={() => practice()}><Icon name="cards" size={30} /><span><b>Practice</b><small>{tr('Free, against computer players', 'Free, computer ke saath')}</small></span></button>
-        {game !== 'solitaire' && <button class="ts-alt" onClick={() => void friends()}><Icon name="friends" size={30} /><span><b>Private table</b><small>{tr('Get a code for your friends', 'Doston ke liye code')}</small></span></button>}
+        {game !== 'solitaire' && !ALONE && <button class="ts-alt" onClick={() => void friends()}><Icon name="friends" size={30} /><span><b>Private table</b><small>{tr('Get a code for your friends', 'Doston ke liye code')}</small></span></button>}
       </div>
     </div></Modal>
   );
@@ -254,17 +272,17 @@ function DailyModal({ onClose }: { onClose: () => void }) {
 
 function RefillModal({ onClose }: { onClose: () => void }) {
   const m = me.value!;
-  const low = m.coins < REFILL_BELOW;
+  const low = !!PORTAL || m.coins < REFILL_BELOW;
   return (
     <Modal title={tr('Get coins', 'Coin pao')} onClose={onClose}>
       <div class="refill">
         <div class="refill-row"><Art name="gullak" size={44} /><span>{tr('Daily gullak', 'Roz ki gullak')}</span>{m.dailyReady ? <Btn small onClick={async () => { await act('daily.claim'); sfx.coin(); }}>{tr('Collect', 'Lo')}</Btn> : <small>{tr('Tomorrow', 'Kal')}</small>}</div>
         <div class="refill-row"><Art name="letter" size={44} /><span>{tr('Daily missions', 'Roz ke mission')}</span><Btn small kind="glass" onClick={() => { onClose(); screen.value = 'missions'; }}>{tr('Open', 'Kholo')}</Btn></div>
-        <div class="refill-row"><Art name="coin" size={44} /><span>{tr(`Watch an ad for ${fmt(REFILL_COINS)}`, `Ad dekho, ${fmt(REFILL_COINS)} pao`)}</span>
+        {VIDEOS && <div class="refill-row"><Art name="coin" size={44} /><span>{OWN_PAGE ? tr(`Out of coins? ${fmt(REFILL_COINS)} free`, `Coin khatam? ${fmt(REFILL_COINS)} free`) : PORTAL ? tr(`Watch a video: +${fmt(REFILL_COINS)} coins`, `Video dekho: +${fmt(REFILL_COINS)} coin`) : tr(`Watch an ad for ${fmt(REFILL_COINS)}`, `Ad dekho, ${fmt(REFILL_COINS)} pao`)}</span>
           {low && m.adRewardsLeft > 0
-            ? <Btn small kind="green" onClick={async () => { const ok = await platform.rewardedAd(); if (!ok) return; const c = await act('ad.refill'); if (c) { sfx.coin(); onClose(); } }}>{tr('Watch', 'Dekho')}</Btn>
+            ? <Btn small kind={PORTAL ? 'ghost' : 'green'} class={PORTAL ? 'film' : ''} onClick={async () => { const ok = await platform.rewardedAd(); if (!ok) return; const c = await act<number>('ad.refill'); if (c) { sfx.coin(); if (ALONE) toast(tr(`${fmt(c)} coins added`, `${fmt(c)} coin aa gaye`), 'good'); onClose(); } }}>{PORTAL && <i class="film-ic" aria-hidden="true">🎬</i>}{OWN_PAGE ? tr('Collect', 'Lo') : tr('Watch', 'Dekho')}</Btn>
             : <small>{low ? tr('Used up for today', 'Aaj ke khatam') : tr(`When you have under ${REFILL_BELOW}`, `${REFILL_BELOW} se kam hone pe`)}</small>}
-        </div>
+        </div>}
         <p class="small center">{tr("Coins are only for play. They can't be bought, sold or cashed out.", 'Coin sirf khelne ke liye hain. Kharide, beche ya paise mein badle nahi ja sakte.')}</p>
       </div>
     </Modal>

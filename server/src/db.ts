@@ -156,6 +156,38 @@ CREATE TABLE IF NOT EXISTS flags (
 );
 CREATE INDEX IF NOT EXISTS flags_player ON flags (player_id, at DESC);
 
+-- counts for the owner's daily report (count.ts)
+CREATE TABLE IF NOT EXISTS visits (
+  id bigserial PRIMARY KEY,
+  player_id uuid NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  day date NOT NULL,
+  device text NOT NULL,
+  came text NOT NULL,
+  seconds int NOT NULL DEFAULT 0,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  last_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS visits_day ON visits (day);
+CREATE INDEX IF NOT EXISTS visits_player ON visits (player_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS activity (
+  day date NOT NULL,
+  hour int NOT NULL,
+  player_id uuid NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  game text NOT NULL,
+  seconds int NOT NULL,
+  PRIMARY KEY (day, hour, player_id, game)
+);
+CREATE INDEX IF NOT EXISTS activity_player ON activity (player_id);
+
+CREATE TABLE IF NOT EXISTS day_counts (
+  day date NOT NULL,
+  kind text NOT NULL,
+  game text NOT NULL DEFAULT '',
+  n int NOT NULL,
+  PRIMARY KEY (day, kind, game)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key text PRIMARY KEY,
   value jsonb NOT NULL

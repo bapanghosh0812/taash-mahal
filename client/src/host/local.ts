@@ -100,6 +100,7 @@ export class LocalTable {
     this.keepDeal();
     this.drive();
     this.emit({ k: 'start' });
+    if (this.why.size) { const l = [...this.why]; this.why.clear(); l.forEach((x) => this.hold(true, x)); }
   }
 
   stop(): void { this.stopped = true; clearTimeout(this.timer); }
@@ -112,9 +113,11 @@ export class LocalTable {
   }
   private speed(): Speed { return this.o.speed?.() ?? 'easy'; }
 
-  /** Holds the whole table, clocks included (a guided tip or the rules are open). Only the player sits here, so nobody waits. */
-  hold(on: boolean): void {
-    if (this.stopped || this.over || on === !!this.held) return;
+  private why = new Set<string>();
+  /** Holds the whole table, clocks included (a guided tip or the rules are open, an ad runs). Only the player sits here, so nobody waits. It goes on when every reason is gone. */
+  hold(on: boolean, why = 'tip'): void {
+    if (this.stopped) return; if (on) this.why.add(why); else this.why.delete(why); on = this.why.size > 0;
+    if (this.over || !this.s || on === !!this.held) return;
     if (on) {
       clearTimeout(this.timer);
       this.held = { left: this.due ? Math.max(0, this.due.at - Date.now()) : -1, turn: this.turnEndsAt ? Math.max(0, this.turnEndsAt - Date.now()) : 0, fn: this.due?.fn ?? (() => undefined) };
@@ -129,7 +132,7 @@ export class LocalTable {
   get isHeld() { return !!this.held; }
 
   /** The player has seen enough: end a rest at the table now. */
-  next(): void { const f = this.goOn; if (!f || this.over) return; if (this.held) this.hold(false); clearTimeout(this.timer); this.due = null; f(); }
+  next(): void { const f = this.goOn; if (!f || this.over) return; this.why.clear(); if (this.held) this.hold(false); clearTimeout(this.timer); this.due = null; f(); }
 
   /** What the computer would do with exactly what the player can see. */
   suggest(): unknown { return this.over || this.turn !== 0 ? null : this.mod.bot(this.mod.view(this.s, 0), STEADY); }
@@ -140,7 +143,7 @@ export class LocalTable {
   get canBack() { return this.free && !this.o.daily && this.past.length > 0 && !this.over; }
   /** also once the game is over: a practice table that paid nothing may deal its last cards again */
   get canAgain() { return !!this.dealt && !this.o.daily && (!this.over || this.free || this.o.game === 'solitaire'); }
-  private restore(json: string, ev: TableEvent) { clearTimeout(this.timer); this.held = null; this.due = null; this.s = JSON.parse(json); this.rush = false; this.last = ev; this.drive(); this.emit(ev); }
+  private restore(json: string, ev: TableEvent) { clearTimeout(this.timer); this.held = null; this.why.clear(); this.due = null; this.s = JSON.parse(json); this.rush = false; this.last = ev; this.drive(); this.emit(ev); }
   /** Takes the player's last move back, with everything the others did after it. */
   takeBack(): void { const p = this.past.pop(); if (!p || this.over) return; this.backs++; this.restore(p, { k: 'back', seat: 0 }); }
   /** Plays the same deal once more from the first move. */

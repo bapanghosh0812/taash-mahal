@@ -1,12 +1,14 @@
 import type { GameId } from '../../../shared/src/games/types';
 import type { Piece } from './pieces';
+import { view } from './view';
 
 /** What lies on the table while it waits for you: a few things that say which game is played here. */
 export function lobbyPieces(g: GameId, tall: boolean): Piece[] {
-  const s = tall ? 1.3 : 1.05; const card = (k: string, c: number, x: number, z: number, yaw: number, o: any = {}): Piece => ({ t: 'card', k: 'L' + k, c, at: { on: 'table', x, z, yaw, s, up: c >= 0, y: o.y ?? 0, prop: o.prop ?? 6 }, exit: null, ...o });
+  // on a phone the name of the game stands over the near half of the table, so these lie in the far half
+  const far = tall && view.phone ? -.52 : 0; const s = tall ? 1.3 : 1.05; const card = (k: string, c: number, x: number, z: number, yaw: number, o: any = {}): Piece => ({ t: 'card', k: 'L' + k, c, at: { on: 'table', x, z: z + far, yaw, s, up: c >= 0, y: o.y ?? 0, prop: o.prop ?? 6 }, exit: null, ...o });
   const fan = (cs: number[], x: number, z: number, st = 13, dx = .10): Piece[] => cs.map((c, i) => card('f' + i, c, x + (i - (cs.length - 1) / 2) * dx, z + Math.abs(i - (cs.length - 1) / 2) * .018, (i - (cs.length - 1) / 2) * st, { y: i * .004 }));
   const held = (n: number, k: number): Piece[] => Array.from({ length: n }, (_, a) => Array.from({ length: k }, (_, i): Piece => ({ t: 'card', k: `Lh${a}-${i}`, c: -1, at: { on: 'seat', seat: a + 1, i, n: k }, exit: null }))).flat();
-  const chips = (k: string, amount: number, x: number, z: number): Piece => ({ t: 'chips', k: 'L' + k, amount, at: { on: 'table', x, z }, exit: null });
+  const chips = (k: string, amount: number, x: number, z: number): Piece => ({ t: 'chips', k: 'L' + k, amount, at: { on: 'table', x, z: z + far }, exit: null });
   switch (g) {
     case 'callbreak': return [...held(3, 9), ...fan([12, 11, 10, 9], 0, .12)];
     case 'twentynine': return [...held(3, 6), ...fan([22, 20, 25, 21], 0, .12), card('t', -1, .55, .1, 12)];

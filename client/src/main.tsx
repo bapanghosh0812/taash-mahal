@@ -1,3 +1,5 @@
+import { ALONE, PORTAL, keepPageStill } from './portal';
+import { signal } from '@preact/signals';
 import { render, type ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import '@fontsource/rozha-one';
@@ -10,30 +12,33 @@ import './app.css';
 import './pages.css';
 import './clarity.css';
 import './khaas.css';
+import './phone.css';
 import { StageHost, stage, stageError } from './three/host';
 import { Icon } from './ui/icons';
 import { conn, kickedReason, me, rewards, screen, toasts } from './store';
 import { w } from './words';
 import { act, connect, reconnectNow, setPreviewHandler } from './net';
 import { platform } from './platform';
-import { setAdMute } from './audio';
+import { setMute } from './audio';
 import { Lobby } from './screens/Lobby';
 import { Table } from './screens/Table';
 import { Shop } from './screens/Shop';
 import { Leaders, Missions, Private, Profile, RewardModal, Rules, Settings, Tourneys, Trophies } from './screens/Meta';
 import { Btn } from './ui/bits';
-import { isLocal, startPractice } from './practice';
+import { isLocal, localTable, startPractice } from './practice';
 import { lastGame } from './store';
-import { tr } from './i18n';
+import { lang, setLang, tr } from './i18n';
 
 function App() {
   const m = me.value;
   useEffect(() => {
     if (!m) return;
-    platform.loadingFinished();
+    if (!PORTAL) platform.loadingFinished();
     const code = new URLSearchParams(location.search).get('table');
-    if (code && !m.activeTableId) void act('private.join', { code });
+    if (code && !ALONE && !m.activeTableId) void act('private.join', { code });
   }, [!!m]);
+  const open = !!m && !!stage.value;
+  useEffect(() => { if (PORTAL && open) platform.loadingFinished(); }, [open]);
 
   const s = screen.value;
   const note = (title: string, text: ComponentChildren, more?: ComponentChildren) => <div class="splash"><div class="splash-in"><Logo /><h2>{title}</h2><p>{text}</p>{more}</div></div>;
@@ -65,6 +70,8 @@ function App() {
       <StageHost />
       {s !== 'lobby' && s !== 'game' && <div class="veil" />}
       {body}
+      {adOn.value && <div class="ad-shield" />}
+      {away.value && s === 'game' && <button class="away" onClick={() => comeBack()}><span>{tr('Paused', 'Ruka hua hai')}</span><b>{tr('Tap to go on', 'Aage khelne ke liye chhuo')}</b></button>}
       <div class="toasts" role="status">{toasts.value.map((t) => <div class={'toast ' + t.kind} key={t.id}>{w(t.text)}</div>)}</div>
     </div>
   );
@@ -73,10 +80,25 @@ function App() {
 /** The sign over the door: painted letters on a lacquered board. */
 export function Logo() { return <div class="logo" aria-label="Taash Mahal"><span>Taash</span><span>Mahal</span></div>; }
 
-platform.onAd = (on) => setAdMute(on);
+/** an ad covers the game: no tap or key reaches it */
+const adOn = signal(false);
+/** the player clicked outside the game (only Y8 wants a pause for that) */
+const away = signal(false);
+const comeBack = () => { away.value = false; setMute(document.hidden, 'away'); localTable()?.hold(false, 'blur'); };
+platform.onAd = (on) => { adOn.value = on; setMute(on, 'ad'); localTable()?.hold(on, 'ad'); };
+document.addEventListener('visibilitychange', () => setMute(document.hidden || away.value, 'away'));
+if (PORTAL) {
+  keepPageStill();
+  addEventListener('keydown', (e) => { if (adOn.value) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
+if (PORTAL === 'y8') {
+  addEventListener('blur', () => { if (adOn.value || !document.hasFocus || document.hasFocus()) return; away.value = true; setMute(true, 'away'); localTable()?.hold(true, 'blur'); });
+  addEventListener('focus', () => { if (away.value) comeBack(); });
+  platform.onLocale = (l) => { let own = null; try { own = localStorage.getItem('tm_lang'); } catch { /* private mode */ } if (!own && /^hi/i.test(l) && lang.value !== 'hi') setLang('hi'); };
+}
 if (import.meta.env.VITE_PREVIEW) {
-  void import('./preview').then(({ startPreview, previewCall }) => { setPreviewHandler(previewCall); startPreview(); });
+  void platform.init().then(() => import('./preview')).then(({ startPreview, previewCall }) => { platform.loading(60); setPreviewHandler(previewCall); startPreview(); });
 } else {
-  void platform.init().then(() => connect());
+  void platform.init().then(() => { void connect(); void import('./count').then((c) => c.startCount()); });
 }
 render(<App />, document.getElementById('app')!);

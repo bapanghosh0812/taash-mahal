@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import type { Device } from './count';
 import type { Player } from './players';
 import type { ServerMsg } from '../../shared/src/protocol';
 
@@ -10,6 +11,9 @@ export interface Session {
   tableId: string | null;
   queue: string | null;
   platform: string;
+  device: Device;
+  /** what count.ts keeps for a visit to the game's own page */
+  count?: { visit: number | null; credit: number; at: number };
   send(msg: ServerMsg): void;
 }
 

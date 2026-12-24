@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { view } from './view';
 
 /** A photographed place: one wide picture for each time of day, laid over simple ground and distance so it moves
  *  rightly when the camera does, with the light of the same place for everything that is live. */
@@ -43,14 +44,15 @@ export class Plate {
   private make(mask: THREE.Texture, s: Shot) {
     const { eye, lon, lat } = this.meta; const R = Math.PI / 180;
     this.mat = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, toneMapped: false, uniforms: { tA: { value: s.map }, tB: { value: s.map }, tM: { value: mask }, uMix: { value: 1 }, uT: { value: 0 }, uEye: { value: new THREE.Vector3(...(eye as [number, number, number])) }, uLon: { value: new THREE.Vector2(lon[0] * R, lon[1] * R) }, uLA: { value: this.side(s) }, uLB: { value: this.side(s) }, uLat: { value: new THREE.Vector2(lat[0] * R, lat[1] * R) }, uWind: { value: 1 }, uGlow: { value: s.m.glow } },
+      side: THREE.DoubleSide, toneMapped: false, uniforms: { tA: { value: s.map }, tB: { value: s.map }, tM: { value: mask }, uMix: { value: 1 }, uT: { value: 0 }, uEye: { value: new THREE.Vector3(...(eye as [number, number, number])) }, uLon: { value: new THREE.Vector2(lon[0] * R, lon[1] * R) }, uLA: { value: this.side(s) }, uLB: { value: this.side(s) }, uLat: { value: new THREE.Vector2(lat[0] * R, lat[1] * R) }, uWind: { value: 1 }, uGlow: { value: s.m.glow }, uCalm: { value: view.phone ? 1 : 0 } },
       vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: /* glsl */`varying vec3 vW;uniform sampler2D tA,tB,tM;uniform float uMix,uT,uWind,uGlow;uniform vec3 uEye;uniform vec2 uLon,uLat,uLA,uLB;vec2 cutTo(vec2 u,vec2 L){float lo=mix(uLon.x,uLon.y,u.x);return vec2(clamp((lo-L.x)/(L.y-L.x),.001,.999),u.y);}
+      fragmentShader: /* glsl */`varying vec3 vW;uniform sampler2D tA,tB,tM;uniform float uMix,uT,uWind,uGlow,uCalm;uniform vec3 uEye;uniform vec2 uLon,uLat,uLA,uLB;vec2 cutTo(vec2 u,vec2 L){float lo=mix(uLon.x,uLon.y,u.x);return vec2(clamp((lo-L.x)/(L.y-L.x),.001,.999),u.y);}
         void main(){vec3 d=normalize(vW-uEye);float lo=atan(d.x,-d.z),la=asin(clamp(d.y,-1.,1.));vec2 uv=vec2((lo-uLon.x)/(uLon.y-uLon.x),(uLat.y-la)/(uLat.y-uLat.x));uv.y=uv.y>1.?2.-uv.y:uv.y;vec2 g=uv;uv=clamp(uv,.001,.999);
           vec3 m=texture2D(tM,uv).rgb;float g1=sin(uT*1.05+lo*9.+la*4.)*.6+sin(uT*2.2+lo*31.-la*17.)*.3+sin(uT*4.3+lo*70.)*.12;
           vec2 o=vec2(g1*.00105,sin(uT*1.6+lo*22.)*.0005)*m.r*uWind+vec2(sin(uT*1.3+la*160.+lo*30.),sin(uT*1.9+la*220.-lo*40.)*.7)*.0011*m.g;uv+=o;
           vec2 dx=dFdx(g),dy=dFdy(g);float W=uLon.y-uLon.x;vec2 kb=vec2(W/(uLB.y-uLB.x),1.),ka=vec2(W/(uLA.y-uLA.x),1.);vec3 c=textureGrad(tB,cutTo(uv,uLB),dx*kb,dy*kb).rgb;if(uMix<.999)c=mix(textureGrad(tA,cutTo(uv,uLA),dx*ka,dy*ka).rgb,c,uMix);
           float fk=sin(uT*7.3+floor(lo*26.)*2.4)*sin(uT*3.1+floor(lo*26.)*5.1);c*=1.+m.b*.10*fk*min(1.,uGlow);
+          c=mix(c,dot(c,vec3(.27,.6,.13))*vec3(1.12,.95,.78),.30*uCalm)*(1.-.42*uCalm);
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }` });
@@ -79,6 +81,6 @@ export class Plate {
     if (mood === this.now) return; const s = await this.shot(mood); if (this.dead) return; const u = this.mat.uniforms; u.tA.value = u.tB.value; u.uLA.value = u.uLB.value; u.tB.value = s.map; u.uLB.value = this.side(s); this.mix = now ? 1 : 0; this.now = mood; this.shown = s; u.uGlow.value = s.m.glow; this.halo.uniforms.uK.value = s.m.glow;
     this.tidy(2);
   }
-  update(t: number, dt: number, h: number) { const u = this.mat.uniforms; u.uT.value = t; if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / 1.2); u.uMix.value = this.mix * this.mix * (3 - 2 * this.mix); this.halo.uniforms.uH.value = h; }
+  update(t: number, dt: number, h: number) { const u = this.mat.uniforms; u.uT.value = t; u.uCalm.value = view.phone ? 1 : 0; if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / 1.2); u.uMix.value = this.mix * this.mix * (3 - 2 * this.mix); this.halo.uniforms.uH.value = h; }
   dispose() { this.dead = true; for (const s of this.live.values()) { s.map.dispose(); s.env.dispose(); } for (const t of this.trash) t.dispose(); this.root.removeFromParent(); }
 }

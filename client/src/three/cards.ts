@@ -31,27 +31,27 @@ export class CardSet {
   readonly b: THREE.InstancedBufferAttribute; // glow colour, own light
   readonly c: THREE.InstancedBufferAttribute; // where the next card covers this one (u at the middle, slant), flash, spare
   private map = new THREE.Texture(); private foil = new THREE.Texture(); private key = '';
-  readonly uniforms = { tFoil: { value: this.foil }, uTime: { value: 0 }, tL: { value: surf('linen') } };
+  readonly uniforms = { tFoil: { value: this.foil }, uTime: { value: 0 }, uOwn: { value: 1.05 }, tL: { value: surf('linen') } };
   constructor(low: boolean) {
     const g = cardGeometry(low ? 2 : 4, low ? 4 : 6);
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.c.setUsage(THREE.DynamicDrawUsage); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iA', this.a); g.setAttribute('iB', this.b); g.setAttribute('iC', this.c);
-    const m = new THREE.MeshStandardMaterial({ roughness: .46, metalness: 0, map: this.map });
+    const m = new THREE.MeshStandardMaterial({ roughness: .72, metalness: 0, map: this.map });
     const VS = `attribute float part;attribute vec4 iA,iB,iC;varying vec4 vA,vB,vCv;varying float vPart;varying vec2 vC;\n`;
     const bend = `float bn=iA.y;float bq=position.y/${(CARD_H / 2).toFixed(3)};transformed.z+=bn*(bq*bq-.33);`;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.uniforms);
       s.vertexShader = VS + s.vertexShader.replace('#include <uv_vertex>', `vA=iA;vB=iB;vCv=iC;vPart=part;vC=uv;float cell=part<.5?iA.x:part<1.5?54.:55.;vMapUv=(vec2(mod(cell,${COLS}.),floor(cell/${COLS}.))+vec2(uv.x,1.-uv.y)*.996+.002)/vec2(${COLS}.,${ROWS}.);`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n{float bq0=position.y/${(CARD_H / 2).toFixed(3)};objectNormal.y-=objectNormal.z*2.*iA.y*bq0/${(CARD_H / 2).toFixed(3)};}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${bend}`);
-      s.fragmentShader = `uniform sampler2D tFoil,tL;uniform float uTime;varying vec4 vA,vB,vCv;varying float vPart;varying vec2 vC;\n` + s.fragmentShader
+      s.fragmentShader = `uniform sampler2D tFoil,tL;uniform float uTime,uOwn;varying vec4 vA,vB,vCv;varying float vPart;varying vec2 vC;\n` + s.fragmentShader
         .replace('#include <common>', '#include <common>' + FRAME)
-        .replace('#include <normal_fragment_maps>', `if(vPart<1.5){vec2 q=(texture2D(tL,vC*vec2(5.,7.)).rg*2.-1.)*.55;normal=normalize(skFrame(-vViewPosition,normal,vC*vec2(5.,7.))*vec3(q,1.));}`)
+        .replace('#include <normal_fragment_maps>', `if(vPart<1.5){vec2 q=(texture2D(tL,vC*vec2(5.,7.)).rg*2.-1.)*.28;normal=normalize(skFrame(-vViewPosition,normal,vC*vec2(5.,7.))*vec3(q,1.));}`)
         .replace('#include <map_fragment>', `#include <map_fragment>\nfloat fo=vPart<1.5?texture2D(tFoil,vMapUv).r:0.;diffuseColor.rgb*=mix(1.,.42,vA.z);if(vCv.x>0.){float ed=vCv.x+(vC.y-.5)*vCv.y-vC.x;diffuseColor.rgb*=1.-.38*smoothstep(.20,.0,ed)*step(-.02,ed);}`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(roughness,.24,fo);`)
         .replace('#include <metalnessmap_fragment>', `float metalnessFactor=fo*.92;`)
         .replace('#include <opaque_fragment>', `
-          outgoingLight=mix(outgoingLight,diffuseColor.rgb*(1.9+fo*.5)+outgoingLight*.16,vB.w);
-          outgoingLight+=vCv.z*vec3(1.,.9,.6)*.5;
-          if(vA.w>0.){vec2 q=min(vC,1.-vC)*vec2(${CARD_W},${CARD_H});float e=min(q.x,q.y);float pulse=.78+.22*sin(uTime*4.2);float gk=vA.w*pulse;outgoingLight=mix(outgoingLight,vB.rgb*1.15,clamp(min(gk*1.6,1.)*smoothstep(.022,.013,e)+gk*smoothstep(.095,.0,e)*.36,0.,1.));}
+          outgoingLight=mix(outgoingLight,diffuseColor.rgb*(uOwn+fo*.3)+outgoingLight*.14,vB.w);
+          outgoingLight+=vCv.z*vec3(1.,.9,.6)*.3;
+          if(vA.w>0.){vec2 q=min(vC,1.-vC)*vec2(${CARD_W},${CARD_H});float e=min(q.x,q.y);float pulse=.90+.10*sin(uTime*2.);float gk=vA.w*pulse;outgoingLight=mix(outgoingLight,vB.rgb*.95,clamp(min(gk*1.6,1.)*smoothstep(.022,.013,e)+gk*smoothstep(.095,.0,e)*.36,0.,1.));}
           #include <opaque_fragment>`);
     };
     this.mesh = new THREE.InstancedMesh(g, m, MAX); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

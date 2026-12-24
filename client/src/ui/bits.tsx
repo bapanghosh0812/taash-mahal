@@ -5,15 +5,20 @@ import { CAST } from '../../../shared/src/cast';
 import { ITEM, FELTS, RIMS, RARITY_COLOR } from '../../../shared/src/cosmetics';
 import { tierOf, divisionOf } from '../../../shared/src/ranks';
 import { sfx } from '../audio';
+import { PORTAL } from '../portal';
+import { lang } from '../i18n';
+import { settings } from '../store';
 import { Icon } from './icons';
 
-export const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
-export const short = (n: number) => (n >= 10_000_000 ? (n / 10_000_000).toFixed(1).replace(/\.0$/, '') + ' Cr' : n >= 100_000 ? (n / 100_000).toFixed(1).replace(/\.0$/, '') + ' L' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n));
+/** big numbers the way the player's country writes them: lakh and crore, or thousands and millions */
+const west = () => !!PORTAL && lang.value === 'en';
+export const fmt = (n: number) => Math.round(n).toLocaleString(west() ? 'en-US' : 'en-IN');
+export const short = (n: number) => (west() && n >= 1_000_000 ? (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M' : west() && n >= 100_000 ? Math.round(n / 1000) + 'K' : n >= 10_000_000 ? (n / 10_000_000).toFixed(1).replace(/\.0$/, '') + ' Cr' : n >= 100_000 ? (n / 100_000).toFixed(1).replace(/\.0$/, '') + ' L' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n));
 
 /* ---------------- cards ---------------- */
 
 export function CardSvg({ card, face, back, class: cls = '', style, onClick }: { card?: number; face?: string; back?: string; class?: string; style?: JSX.CSSProperties; onClick?: () => void }) {
-  return <img class={'card ' + cls} style={style} onClick={onClick} src={card === undefined ? backPic(back ?? 'back.jali.royal') : cardPic('face', card, String(ITEM[face ?? 'face.classic']?.p.face ?? 'classic'))} alt="" draggable={false} />;
+  return <img class={'card ' + cls} style={style} onClick={onClick} src={card === undefined ? backPic(back ?? 'back.jali.royal') : cardPic('face', card, face ? String(ITEM[face]?.p.face ?? 'classic') : settings.value.cards === 'dark' ? 'dark' : 'classic')} alt="" draggable={false} />;
 }
 export function backPic(id: string): string { const it = ITEM[id] ?? ITEM['back.jali.royal']; return cardPic('back', String(it.p.pattern), String(it.p.palette)); }
 

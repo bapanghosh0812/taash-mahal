@@ -8,11 +8,12 @@ import { figures } from '../../../shared/src/cast';
 import { Person, TABLE_SHAPE, TABLE_SPACE, type Lit } from './person';
 import { Fx } from './fx';
 import { Pieces, pose, resolve, type At, type Piece, type Space } from './pieces';
-import { frameFor, seatAt, type Frame } from './view';
+import { PLACES } from './places';
+import { frameFor, seatAt, view, type Frame } from './view';
 import { loadDeckArt } from './deck';
 
 /** shown when another place's pictures cannot be fetched, so a weak network never stops a game */
-const HOME = 'bishnupur';
+const HOME = PLACES[0].id;
 /** The one 3D scene behind the whole app: the place, the table, the players and everything that lies on the table. */
 /** outline of each table with its rail, for keeping clothes out of the wood */
 const SHAPES: Record<GameId, [number, number, number, number]> = { callbreak: [0, 1.32, 1.32, 2], rangoli: [0, 1.32, 1.32, 2], twentynine: [0, 1.34, 1.34, 2], teenpatti: [0, 1.34, 1.34, 2], rummy: [0, 1.60, 1.19, 2], poker: [.52, 1.155, 1.155, 2], ludo: [0, 1.26, 1.26, 8], solitaire: [0, 1.78, 1.14, 8] };
@@ -70,10 +71,12 @@ export class Stage {
     const d = day ? V(L.dir).normalize() : new THREE.Vector3(-.22, .94, .28).normalize(); d.y = Math.max(d.y, .42); d.normalize(); this.sun.position.copy(d.multiplyScalar(6)).add(new THREE.Vector3(0, TABLE_Y, 0)); this.sun.target.position.set(0, TABLE_Y, -.1);
     const c = day ? L.sun : L.over.map((x) => x / 5.6); const k = Math.max(...c, 1e-3); this.sun.color.setRGB(c[0] / k, c[1] / k, c[2] / k, THREE.LinearSRGBColorSpace); this.sun.intensity = k; const q = Math.max(lamp, 1e-3); this.lamp.color.setRGB(L.over[0] / q, L.over[1] / q, L.over[2] / q, THREE.LinearSRGBColorSpace); this.lamp.intensity = day ? lamp : 0;
     const fill = day ? 1 : 1.55;   // after dark a photographer would open the lens a little for faces
-    this.lit = { env: (y) => p.faces(y).map((f) => f.map((x) => x * fill)), sun: day ? { dir: V(L.dir).normalize(), c: L.sun } : null, lamp: L.over.map((x) => x / 5.6 * (day ? .8 : 1.15)) }; this.dolls.forEach((q) => q?.light(this.lit!)); this.scene.environment = p.env; this.scene.environmentIntensity = day ? 1 : 1.45; this.sun.shadow.intensity = day ? .94 : .58; this.sun.shadow.radius = day ? 3.2 : 8; this.fx.setPlace(null, day); this.fx.fireworks = m.id === 'jashn' ? 1 : 0; this.fx.ambientPetals = m.id === 'jashn' ? 1.6 : m.id === 'subah' ? .5 : .25;
+    this.lit = { env: (y) => p.faces(y).map((f) => f.map((x) => x * fill)), sun: day ? { dir: V(L.dir).normalize(), c: L.sun } : null, lamp: L.over.map((x) => x / 5.6 * (day ? .8 : 1.15)) }; this.dolls.forEach((q) => q?.light(this.lit!)); this.scene.environment = p.env; this.scene.environmentIntensity = day ? 1 : 1.45; this.sun.shadow.intensity = day ? .60 : .50; this.sun.shadow.radius = day ? 3.2 : 8; this.fx.setPlace(null, day); this.fx.fireworks = m.id === 'jashn' ? 1 : 0; this.fx.ambientPetals = view.phone ? 0 : m.id === 'jashn' ? 1.6 : m.id === 'subah' ? .5 : .25;
   }
   async setTable(game: GameId, item: string): Promise<void> { const ch = this.game !== game; this.game = game; TABLE_SHAPE.value.set(...SHAPES[game]); if (ch) this.reframe(true); await this.table.load(game, item, BASE + 'tables/', this.low ? 768 : 1024); }
   setDeck(kind: 'std' | 'rang', face: string, back: string) { const w = this.low ? 128 : this.quality === 'high' ? 200 : 160; this.pieces.cards.dress(kind, face, back, w, this.r); }
+  /** how strongly the player's own cards shine by themselves */
+  setCardLight(v: number) { this.pieces.cards.uniforms.uOwn.value = v; }
   /** puts a doll in each other seat; index 0 is the player and stays empty */
   async setSeats(list: (SeatSpec | null)[]): Promise<void> {
     this.n = list.length; while (this.dolls.length > list.length) this.dolls.pop()?.dispose(); const w: Promise<void>[] = [];
@@ -112,7 +115,7 @@ export class Stage {
 
   /** people waiting at the table glance at each other, the cards or the player */
   idle() { const l = this.dolls.filter(Boolean) as Person[]; if (!l.length) return; const d = l[Math.floor(Math.random() * l.length)]; const r = Math.random(); if (r < .3) d.lookAt(this.camera.position); else if (r < .6) { const o = l[Math.floor(Math.random() * l.length)]; d.lookAt(o === d ? null : o.root.localToWorld(o.eyePoint())); } else if (r < .8) d.lookAt(this.world({ on: 'table', x: 0, z: 0 })); else d.reach(null, 1.1, 'tap'); }
-  start() { if (this.running) return; this.running = true; this.last = performance.now(); if (this.manual) return; const loop = (now: number) => { if (!this.running) return; requestAnimationFrame(loop); if (document.hidden || this.lost) { this.last = now; return; } const raw = now - this.last; const idle = this.touch && !this.pieces.busy && !this.pieces.drag; if (raw < Math.max(this.gap, idle ? 27 : 7)) return; this.last = now; this.tick(Math.min(this.gap ? raw / 1000 : .05, raw / 1000), raw, idle); }; requestAnimationFrame(loop); }
+  start() { if (this.running) return; this.running = true; this.last = performance.now(); if (this.manual) return; const loop = (now: number) => { if (!this.running) return; requestAnimationFrame(loop); if (document.hidden || this.lost) { this.last = now; return; } const raw = now - this.last; const idle = this.touch && !this.pieces.busy && !this.pieces.drag; if (raw < Math.max(this.gap, idle ? (view.phone ? 38 : 27) : 7)) return; this.last = now; this.tick(Math.min(this.gap ? raw / 1000 : .05, raw / 1000), raw, idle); }; requestAnimationFrame(loop); }
   stop() { this.running = false; }
 
   /** least time between two frames, for saving power */
@@ -120,7 +123,9 @@ export class Stage {
   tick(dt: number, raw = 16, idle = false): void {
     this.t += dt; this.frames++;
     this.camUpdate(dt); this.scene.updateMatrixWorld(); this.place?.update(this.t, dt, this.H * this.dpr); this.dolls.forEach((d) => { if (d) { d.cam.copy(this.camera.position); d.update(dt, this.t); } }); this.pieces.update(dt, this.space); this.fx.update(dt, this.t, this.H * this.dpr); this.onFrame?.(dt);
-    const pm = this.pool.material as THREE.MeshBasicMaterial, kp = 1 - Math.exp(-dt * 6); this.pool.position.x += (this.poolT.x - this.pool.position.x) * kp; this.pool.position.z += (this.poolT.y - this.pool.position.z) * kp; this.pool.scale.setScalar(this.poolT.z || .9); pm.opacity += (this.poolT.w * (.86 + .14 * Math.sin(this.t * 3.4)) - pm.opacity) * kp;
+    const pm = this.pool.material as THREE.MeshBasicMaterial, kp = 1 - Math.exp(-dt * 6); this.pool.position.x += (this.poolT.x - this.pool.position.x) * kp; this.pool.position.z += (this.poolT.y - this.pool.position.z) * kp; this.pool.scale.setScalar(this.poolT.z || .9); pm.opacity += (this.poolT.w * (.94 + .06 * Math.sin(this.t * 1.8)) - pm.opacity) * kp;
+    // on a phone the shadows are drawn every second frame while cards move and every fourth while people only sit
+    const sh = this.r.shadowMap; sh.autoUpdate = !view.phone; if (view.phone && this.frames % (this.pieces.busy ? 2 : 4) === 0) sh.needsUpdate = true;
     this.r.render(this.scene, this.camera); this.placeAnchors(); if (this.auto && !idle) this.govern(raw);
   }
   /** keeps the game smooth: fewer pixels first, then no moving shadows */

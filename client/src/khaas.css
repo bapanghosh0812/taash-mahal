@@ -62,3 +62,26 @@
 /* the cards in the hand stay clear of the bar that says whose turn it is */
 .wide:not(.low).game-rangoli .dock .turn-hint.ask { margin-bottom: 44px; }
 .play .turn-hint .rcol i, .play.tall .turn-hint.ask .rcol i { display: inline-block; width: .78em; height: .78em; margin: 0 .32em 0 0; padding: 0; border-radius: 50%; }
+
+/* game portals: the button that starts a video never looks like the main button, and the main button stands first */
+.btn .film-ic { font: normal 20px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; } .btn.small .film-ic { font-size: 17px; } .row-btns.main-first .film { order: 1; } .row-btns.main-first .glass { order: 2; }
+.ad-shield { position: fixed; inset: 0; z-index: 90; touch-action: none; }
+.away { position: fixed; inset: 0; z-index: 80; display: grid; place-content: center; justify-items: center; gap: 6px; width: 100%; background: rgba(20, 8, 2, .62); color: var(--ivory); } .away span { font: 400 42px/1 var(--disp); } .away b { font-size: 19px; }
+.here-go .hbtn.big { flex: none; }
+.row-btns.main-first .btn.gold { min-width: 262px; } .low .row-btns.main-first .btn.gold { min-width: 240px; } .tall .row-btns.main-first .btn { width: min(300px, 78vw); }
+/* the smallest frame a portal shows (640 x 360): the same table with smaller signs */
+@media (max-height: 480px) { .low .result { zoom: .82; } }
+@media (max-height: 400px) { .low .result { zoom: .68; } .low .caller { zoom: .8; width: min(430px, calc((100vw - 330px) * 1.22)); } .low .star-tip { display: none; } .low .dock-panel { zoom: .84; } .low .redeal { position: fixed; left: 10px; top: 176px; right: auto; bottom: auto; zoom: .84; margin: 0; } .low .tally { zoom: .68; } .low .hud { zoom: .84; } .low .plate { zoom: .84; } .low .turn-hint { zoom: .82; } .low .dock .btn { zoom: .9; } }
+
+/* the board stays free: on a wide screen the Ludo buttons stand beside it, not on it */
+.wide:not(.low).game-ludo .dock { left: auto; right: 16px; bottom: calc(80px + var(--sab)); transform: none; align-items: flex-end; max-width: 270px; } .wide.game-ludo .dock .act-row { flex-direction: column; align-items: stretch; gap: 11px; } .wide:not(.low).game-ludo .dock .turn-hint { max-width: 270px; text-align: left; }
+/* a browser window on a small laptop: the hint waits at the side, so the cards on the table stay in sight */
+.short.game-callbreak .dock:not(:has(.dock-panel)), .short.game-twentynine .dock:not(:has(.dock-panel)) { left: auto; right: 14px; bottom: calc(80px + var(--sab)); transform: none; align-items: flex-end; max-width: 250px; } .short .dock:not(:has(.dock-panel)) .turn-hint { text-align: left; }
+/* on a phone a long line in the bar at the top never lies over the 29 score */
+.tall.game-twentynine .tally { top: calc(150px + var(--sat)); } .tall .cl-tx > b, .tall .cl-tx > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .tall.game-twentynine .cl-tx > b { font-size: 15.5px; } .tall.game-twentynine .cl-tx > span { -webkit-line-clamp: 1; }
+/* the lobby in a browser window on a small laptop: Play always stands clear of the row of games */
+@media (min-height: 481px) and (max-height: 780px) and (min-aspect-ratio: 4/5) {
+  .lobby:not(.tall):not(.low) .here { top: auto; bottom: calc(160px + var(--sab)); transform: none; } .lobby:not(.tall):not(.low) .here h1 { font-size: clamp(40px, 9.4vh, 66px); margin: 10px 0 5px; } .lobby:not(.tall):not(.low) .here .pboard { zoom: .8; } .lobby:not(.tall):not(.low) .here-go { margin-top: 14px; } .lobby:not(.tall):not(.low) .play-btn { height: 62px; min-width: 186px; font-size: 31px; }
+  .lobby:not(.tall):not(.low) .st-pic { height: 60px; } .lobby:not(.tall):not(.low) .stop { flex-basis: 104px; } .lobby:not(.tall):not(.low) .here-tag { font-size: 18px; }
+}
+@media (min-height: 481px) and (max-height: 570px) and (min-aspect-ratio: 4/5) { .lobby:not(.tall):not(.low) .here .pboard { display: none; } }

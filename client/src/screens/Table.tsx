@@ -11,9 +11,10 @@ import { Art, Icon } from '../ui/icons';
 import { PlaceBoard } from '../ui/placeboard';
 import { BOARDS } from '../boards';
 import { geoOf } from '../boards/three';
+import { tableLook, view as eye } from '../three/view';
 import type { BoardDef } from '../boards/types';
 import { advice, nope, type Gain, type Story } from '../boards/say';
-import { Caller, GoOn, LangPick, MenuBtn, SpeedPick } from '../ui/caller';
+import { Caller, CardsPick, GoOn, LangPick, MenuBtn, SpeedPick } from '../ui/caller';
 import { Coach, coachStep, lessonOf } from '../learn';
 import { ITEM } from '../../../shared/src/cosmetics';
 import { TABLES } from '../../../shared/src/economy';
@@ -23,9 +24,10 @@ import { isLocal, localTable, leaveLocal, startPractice, startLearning, startLoc
 import { Pin, box, clearPieces, stage, useApart } from '../three/host';
 import { KHAAS } from '../khaas';
 import { KhaasSheet, SeatCard, panel } from '../khaas/sheet';
-import { buzz, clearQueue, early, keep, on, prefs, queued, record, speak, spot, store, write } from '../khaas/core';
+import { buzz, clearQueue, early, keep, on, prefs, queued, record, speak, spot, store, write, faceOf } from '../khaas/core';
 import { onShake } from '../khaas/race';
 import { ShowMine } from '../khaas/bets';
+import { FREE_SEATS, PORTAL, VIDEOS } from '../portal';
 import { MOOD_OF_LEVEL, placeInfo, placeOfGame } from '../three/places';
 
 const frames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -56,10 +58,17 @@ export function Table() {
   const viewRef = useRef(view);
   viewRef.current = view;
   const st = stage.value;
-  const b = box.value;
+  const b = box.value; const ph = b.phone;
 
   useEffect(() => { const i = setInterval(() => tick((x) => x + 1), 200); return () => clearInterval(i); }, []);
-  useEffect(() => { platform.gameplayStart(); return () => { platform.gameplayStop(); clearPieces(); stage.peek()?.setTurn(-1); void stage.peek()?.setSeats([null]); }; }, []);
+  // the portal hears when play really runs: not while a menu, a result or another page is up
+  const running = !!view && ready && view.started && !view.over && modal === null && seatCard === null;
+  useEffect(() => { if (running) platform.gameplayStart(); else platform.gameplayStop(); }, [running]);
+  useEffect(() => { const f = () => { if (document.hidden) platform.gameplayStop(); else if (runRef.current) platform.gameplayStart(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  const runRef = useRef(running); runRef.current = running;
+  // Escape opens the menu, which holds a table played on this device, and closes whatever is open
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key !== 'Escape' || !viewRef.current) return; e.preventDefault(); if (seatCard !== null) setSeatCard(null); else setModal((m) => (m ? null : 'more')); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [seatCard]);
+  useEffect(() => { return () => { platform.gameplayStop(); clearPieces(); stage.peek()?.setTurn(-1); void stage.peek()?.setSeats([null]); }; }, []);
 
   // the server closed the table (for example after the result screen timed out)
   useEffect(() => { if (tableGone.value && !latestTable && !viewRef.current?.result) screen.value = 'lobby'; }, [tableGone.value]);
@@ -70,11 +79,12 @@ export function Table() {
   useEffect(() => {
     if (!st || !view || !sc) return; let off = false; const n = view.seats.length;
     void (async () => {
-      st.look(b.tall ? (view.game === 'ludo' ? { sy: -.10, dist: .93 } : {}) : { sy: -.035, fov: 1 }, true); setLoad(.08);
+      st.look(b.tall ? (ph ? phoneLook(view.game) : view.game === 'ludo' ? { sy: -.10, dist: .93 } : {}) : tableLook(view.game, n, b.W, b.H, geoOf(view.game, n).hand(handCount(view)).top), true); setLoad(.08);
       await Promise.all([st.setTable(view.game, equip.table).then(() => setLoad((x) => x + .1)), st.setPlace(sc.place, (f) => setLoad(.1 + f * .8)), st.setSeats(Array.from({ length: n }, (_, r) => { const s = view.seats[(view.you + r) % n]; return s && r ? { avatar: s.avatar } : null; }))]).catch((e) => console.warn(e));
       if (off) return; st.setMood(sc.mood, true); st.setDeck(BOARDS[view.game].deck ?? 'std', faceOf(view.game, equip.face), equip.back); setLoad(1); setReady(true);
     })(); return () => { off = true; };
   }, [st, view?.id, view?.game, sc?.place, sc?.mood, equip.table]);
+  useEffect(() => { if (!st || !view || !ready || (b.tall && !ph)) return; const n = view.seats.length; st.look(b.tall ? phoneLook(view.game) : tableLook(view.game, n, b.W, b.H, geoOf(view.game, n).hand(handCount(view)).top), true); }, [b.W, b.H, ready]);
   useEffect(() => { if (!st || !view || !ready) return; const n = view.seats.length; void st.setSeats(Array.from({ length: n }, (_, r) => { const s = view.seats[(view.you + r) % n]; return s && r ? { avatar: s.avatar } : null; })); }, [seatKey, ready]);
   const face = view ? faceOf(view.game, equip.face) : 'classic';
   useEffect(() => { if (st && view && ready) st.setDeck(BOARDS[view.game].deck ?? 'std', face, equip.back); }, [face, equip.back, ready]);
@@ -86,15 +96,15 @@ export function Table() {
   // out of the hand in practice: the rest is played quickly
   const outNow = !!view && !view.over && view.kind === 'solo' && (view.game === 'teenpatti' ? view.g.players[view.you]?.status === 'packed' : view.game === 'poker' ? !!view.g.seats[view.you]?.folded : false);
   // once, in the first ordinary game: where the extras are
-  useEffect(() => { if (!view?.started || (isLocal() && localTable()?.o.learn) || starTip || store('star', 0)) return; const i = setTimeout(() => { setStarTip(true); keep('star', 1); }, 9000); return () => clearTimeout(i); }, [view?.started, view?.id]);
+  useEffect(() => { if (ph || !view?.started || (isLocal() && localTable()?.o.learn) || starTip || store('star', 0)) return; const i = setTimeout(() => { setStarTip(true); keep('star', 1); }, 9000); return () => clearTimeout(i); }, [view?.started, view?.id]);
   useEffect(() => { if (!starTip) return; const i = setTimeout(() => setStarTip(false), 9000); return () => clearTimeout(i); }, [starTip]);
   useApart('.plate-pin .pin-in', `${view?.seq}-${view?.turn}`);
   useEffect(() => { if (view && outNow && isLocal() && on(view.game, 'rush')) localTable()?.hurry(); }, [outNow, view?.seq, prefs.value]);
   useEffect(() => () => { clearQueue(); panel.value = null; if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }, []);
 
   // practice waits while the rules, scores or a menu cover the table, or the page is in the background
-  useEffect(() => { const lt = localTable(); if (view?.kind !== 'solo' || !lt || view.over) return; const on = modal !== null && modal !== 'emote'; if (on) { lt.hold(true); return () => lt.hold(false); } }, [modal, view?.id]);
-  useEffect(() => { const f = () => { if (viewRef.current?.kind === 'solo' && modal === null) localTable()?.hold(document.hidden); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [modal]);
+  useEffect(() => { const lt = localTable(); if (!lt || !view || view.over) return; const on = (modal !== null && modal !== 'emote') || seatCard !== null; if (on) { lt.hold(true, 'menu'); return () => lt.hold(false, 'menu'); } }, [modal, seatCard, view?.id]);
+  useEffect(() => { const f = () => localTable()?.hold(document.hidden, 'away'); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
 
   const say = (seat: number, text: string, ms = 2600) => {
     const key = Math.random();
@@ -138,7 +148,7 @@ export function Table() {
       const st = t.ev.k === 'back' ? { seat: t.you, text: tr('Your last move is taken back', 'Tumhari pichhli chaal wapas aa gayi'), why: tr('Choose again', 'Ab phir se chuno') } : t.ev.k === 'again' ? { text: tr('The same start once more', 'Wahi shuruaat, ek baar aur'), why: t.game === 'ludo' ? undefined : tr('Exactly the cards you had before', 'Bilkul wahi patte jo pehle mile the') } : t.ev.k === 'shown' && typeof t.ev.seat === 'number' ? { seat: t.ev.seat, text: tr(`${t.ev.seat === t.you ? 'You' : t.seats[t.ev.seat]?.name} turned up the cards`, `${t.ev.seat === t.you ? 'Tumne' : `${t.seats[t.ev.seat]?.name} ne`} apne patte dikhaye`) } : board.story(t, prev?.id === t.id ? prev : null); clearTimeout(tellT.current);
       if (st) { tell(t, st); if (st.then) { const beat = Math.min(900, t.rest?.ms ? t.rest.ms * .3 : 900); const next = st.then; if (fast) tell(t, next, true); else tellT.current = window.setTimeout(() => tell(t, next, true), beat); } }
     }
-    if (s) { if (news || !same) board.react?.(t, same ? prev : null, s, rel); s.setTurn(t.started && !t.over && t.turn >= 0 ? rel(t.turn) : -1); }
+    if (s) { if (t.started && (news || !same)) board.react?.(t, same ? prev : null, s, rel); s.setTurn(t.started && !t.over && t.turn >= 0 ? rel(t.turn) : -1); }
     setView(t); if (news || t.ev.k === 'end') spot(t, prev?.id === t.id ? prev : null, KHAAS[t.game]);
     if (t.ev.k === 'again') setShowResult(false); if (t.ev.k === 'end') { if (!localTable()?.redo) write(t, KHAAS[t.game]); onEnd(t); }
     if (!same) { if (fast) await frames(); coachStep(t, prev); return; }
@@ -173,7 +183,7 @@ export function Table() {
     setModal(null);
     await act('table.leave');
     screen.value = 'lobby';
-    if (!isLocal() && view.kind !== 'solo') void platform.midgameAd();
+    if (!isLocal() && !PORTAL && view.kind !== 'solo') void platform.midgameAd();
   };
   async function sendMove(a: unknown) { advice.value = null; queued.value = null; early.value = null; try { await call('table.act', { a }); } catch (e) { sfx.error(); toast((e as Error).message, 'bad', 2600); } }
 
@@ -185,9 +195,12 @@ export function Table() {
   const secsOf = (_seat: number) => Math.max(0, Math.ceil((view.turnEndsAt - serverNow()) / 1000));
   if (myTurn && view.turnEndsAt) { const left = secsOf(view.you); if (left <= 5 && left > 0 && lastTick.current !== left) { lastTick.current = left; sfx.tick(); } }
 
-  const my = view.seats[view.you]; const myNote = view.started && !board.solo ? board.seatNote?.(view, view.you) : null;
-  const sub = view.tourney ? view.tourney.stage : view.kind === 'public' ? `${TABLES.find((x) => x.id === view.tableId)?.name ?? ''}, ${tr('entry', 'entry')} ${short(view.entry)}` : view.kind === 'private' ? `${tr('Private table', 'Private table')} ${view.code}` : learning ? tr('Learning', 'Seekh rahe ho') : view.game === 'solitaire' ? view.title.split(' · ')[1] ?? '' : tr('Practice', 'Practice');
+  const my = view.seats[view.you]; const myNote = view.started && !board.solo ? board.seatNote?.(view, view.you, ph) : null; const allAi = people <= 1;
+  const sub = view.tourney ? view.tourney.stage : view.kind === 'public' ? `${TABLES.find((x) => x.id === view.tableId)?.name ?? ''}${FREE_SEATS ? '' : `, ${tr('entry', 'entry')} ${short(view.entry)}`}` : view.kind === 'private' ? `${tr('Private table', 'Private table')} ${view.code}` : learning ? tr('Learning', 'Seekh rahe ho') : view.game === 'solitaire' ? view.title.split(' · ')[1] ?? '' : tr('Practice', 'Practice');
   const tools: { k: string; ic: string; label: string; on?: boolean; go: () => void }[] = [];
+  const extras = () => { setStarTip(false); panel.value = null; setModal('khaas'); };
+  // the simple table of a phone keeps one button on top: everything else is in the menu behind it
+  if (ph && view.started && !learning) tools.push({ k: 'khaas', ic: 'star', label: tr('Extras in this game', 'Is game ki khaas cheezein'), go: extras });
   if (!board.solo && view.started) tools.push({ k: 'say', ic: 'chat', label: tr('Say something', 'Kuch bolo'), go: () => setModal('emote') });
   if (board.review && view.started && (board.review.allowed?.(view) ?? true)) tools.push({ k: 'review', ic: 'cards', label: board.review.label(), go: () => setModal('review') });
   if (board.Score && view.started) tools.push({ k: 'score', ic: 'scroll', label: tr('Scores', 'Hisaab'), go: () => setModal('score') });
@@ -196,16 +209,18 @@ export function Table() {
   if (view.kind === 'solo' && !learning && lessonOf(view.game)) tools.push({ k: 'learn', ic: 'bulb', label: tr('Learn by playing', 'Khel ke seekho'), go: () => startLearning(view.game, lessonOf(view.game)!.opts) });
   if (view.fair.commit) tools.push({ k: 'fair', ic: 'shield', label: tr('Fair play proof', 'Imaandari ka saboot'), go: () => setModal('fair') });
   const snd: (typeof tools)[number] = { k: 'snd', ic: settings.value.sound ? 'sound' : 'mute', label: settings.value.sound ? tr('Mute', 'Awaaz band') : tr('Sound on', 'Awaaz chalu'), go: () => saveSettings({ sound: !settings.value.sound }) };
-  const wide = b.W >= 900; const shown = tools.filter((x) => x.k === 'review' || x.k === 'score').slice(0, b.W < 520 && !b.low ? 1 : 2);
+  const wide = b.W >= 900; const shown = ph ? [] : tools.filter((x) => x.k === 'review' || x.k === 'score').slice(0, b.W < 520 && !b.low ? 1 : 2);
   /** the last button always carries its name; the ones before it only where the board over the table leaves room */
   const named = (i: number) => wide && b.W >= (i === shown.length - 1 ? 1180 : 1500);
   const canAdvise = !!board.advise && view.kind === 'solo' && isLocal(); const askAdvice = () => { const lt = localTable(); const a = lt?.suggest(); if (!a) return; const w = board.advise!(view, a); if (w) advice.value = { ...w, act: a }; };
   const gate = !!view.rest?.gate && !view.over; const no = nope.value, adv = myTurn ? advice.value : null;
+  // a phone held sideways: my name stands left of the cards, the buttons of some games right of them
+  eye.handL = view.game === 'rummy' ? 10 : 96; eye.handR = view.game === 'rangoli' ? 256 : view.game === 'rummy' ? 148 : 70;
   const handTop = board.solo ? b.H : view.game === 'ludo' ? b.H - (b.tall ? 96 : 4) : geo.hand(handCount(view)).top;
 
   return (
-    <div class={`play game-${view.game} n${n} ${b.tall ? 'tall' : 'wide'} ${b.low ? 'low' : ''} ${board.solo ? 'solo' : ''} ${myTurn ? 'mine' : ''} ${view.game !== 'rangoli' && view.game !== 'ludo' && on(view.game, 'four') ? 'four' : ''}`} style={{ '--ht': `${Math.round(b.H - handTop)}px` } as JSX.CSSProperties}>
-      <board.Scene {...props} />
+    <div class={`play game-${view.game} n${n} ${b.tall ? 'tall' : 'wide'} ${b.low ? 'low' : ''} ${!b.tall && !b.low && b.H < 700 ? 'short' : ''} ${board.solo ? 'solo' : ''} ${myTurn ? 'mine' : ''} ${view.game !== 'rangoli' && view.game !== 'ludo' && on(view.game, 'four') ? 'four' : ''}`} style={{ '--ht': `${Math.round(b.H - handTop)}px` } as JSX.CSSProperties}>
+      {view.started && <board.Scene {...props} />}
 
       {!board.solo && view.seats.map((s, i) => {
         const r = relOf(i); if (r === 0) return null;
@@ -213,9 +228,10 @@ export function Table() {
         const tm = timerOf(i);
         return (
           <Pin head={r} class="plate-pin" {...plateSpot(view.game, r, n, b)} key={`p${i}`}>
-            <div class={`plate ${view.turn === i ? 'turn' : ''} ${s.away || !s.connected ? 'away' : ''}`} style={{ '--f1': ITEM[s.frame]?.p.c1, '--f2': ITEM[s.frame]?.p.c2 } as JSX.CSSProperties}>
-              {tm !== null && <Ring f={tm} secs={secsOf(i)} />}
-              <div class="pl-tx"><b>{s.name}{s.bot && <i class="ai">AI</i>}</b><span class="note">{(view.started ? board.seatNote?.(view, i) : null) ?? <>{tr('Level', 'Level')} {s.level}{s.away ? tr(', away', ', bahar') : ''}</>}</span></div>
+            <div class={`plate ${view.turn === i ? 'turn' : ''} ${s.away || !s.connected ? 'away' : ''} ${ph && board.isOut?.(view, i) ? 'out' : ''}`} style={{ '--f1': ITEM[s.frame]?.p.c1, '--f2': ITEM[s.frame]?.p.c2 } as JSX.CSSProperties}>
+              {tm !== null && !ph && <Ring f={tm} secs={secsOf(i)} />}
+              <div class="pl-tx"><b>{s.name}{s.bot && !(ph && allAi) && <i class="ai">AI</i>}</b><span class="note">{(view.started ? board.seatNote?.(view, i, ph) : null) ?? (ph ? null : <>{tr('Level', 'Level')} {s.level}{s.away ? tr(', away', ', bahar') : ''}</>)}</span></div>
+              {ph && tm !== null && <Bar f={tm} secs={secsOf(i)} />}
             </div>
             <button class="plate-hit" aria-label={tr(`About ${s.name}`, `${s.name} ke baare mein`)} onClick={() => { sfx.click(); setSeatCard(i); }} />
             {pops.filter((p) => p.seat === i).map((p) => <div class={'gain' + (p.good === false ? ' bad' : '')} key={p.key}>{p.text}</div>)}
@@ -226,21 +242,21 @@ export function Table() {
 
       <header class="hud">
         <button class="hbtn" aria-label={tr('Leave table', 'Table chhodo')} onClick={() => (view.over ? void leave() : setModal('leave'))}><Icon name="back" /></button>
-        <div class="hud-title"><b>{info.name}</b><span>{sub}</span></div>
+        {(!ph || waitingPrivate) && <div class="hud-title"><b>{info.name}</b><span>{sub}</span></div>}
         <div class="hud-tools">
           {shown.map((x, i) => <button class={'hbtn' + (x.on ? ' on' : '') + (named(i) ? ' text' : '')} key={x.k} aria-label={x.label} title={x.label} aria-pressed={x.on} onClick={() => { sfx.click(); x.go(); }}><Icon name={x.ic} />{named(i) && <span>{x.label}</span>}</button>)}
-          {view.started && !learning && <button class={'hbtn khaas-b' + (wide && b.W >= 1180 ? ' text' : '')} aria-label="Khaas" title={tr('Extras in this game', 'Is game ki khaas cheezein')} onClick={() => { sfx.click(); setStarTip(false); panel.value = null; setModal('khaas'); }}><Icon name="star" />{wide && b.W >= 1180 && <span>Khaas</span>}</button>}
+          {!ph && view.started && !learning && <button class={'hbtn khaas-b' + (wide && b.W >= 1180 ? ' text' : '')} aria-label={tr('Extras', 'Khaas')} title={tr('Extras in this game', 'Is game ki khaas cheezein')} onClick={() => { sfx.click(); extras(); }}><Icon name="star" />{wide && b.W >= 1180 && <span>{tr('Extras', 'Khaas')}</span>}</button>}
           <button class="hbtn" aria-label={tr('Menu', 'Menu')} onClick={() => { sfx.click(); setModal('more'); }}><Icon name="menu" /></button>
         </div>
-        {starTip && modal === null && <button class="star-tip" onClick={() => { sfx.click(); setStarTip(false); panel.value = null; setModal('khaas'); }}><Icon name="star" size={18} /><span>{tr('Extras of this game are here', 'Is game ke khaas features yahan hain')}</span></button>}
+        {starTip && modal === null && <button class="star-tip" onClick={() => { sfx.click(); extras(); }}><Icon name="star" size={18} /><span>{tr('Extras of this game are here', 'Is game ke khaas features yahan hain')}</span></button>}
       </header>
 
       {!board.solo && view.started && <Caller view={view} story={told.s} k={told.k} left={view.turn >= 0 ? timerOf(view.turn) : null} secs={secsOf(view.turn)} />}
 
       {my && !board.solo && (
         <div class={'me-plate' + (myTurn ? ' turn' : '')}>
-          <div class="me-av"><Avatar avatar={my.avatar} frame={my.frame} size={b.tall || b.low ? 46 : 68} timer={timerOf(view.you)} />{timerOf(view.you) !== null && <span class={'secs' + (secsOf(view.you) <= 5 ? ' low' : '')}>{secsOf(view.you)}</span>}</div>
-          <div class="pl-tx"><b>{tr('You', 'Tum')}</b><span class="note">{myNote ?? `Level ${my.level}`}</span></div>
+          {!ph && <div class="me-av"><Avatar avatar={my.avatar} frame={my.frame} size={b.tall || b.low ? 46 : 68} timer={timerOf(view.you)} />{timerOf(view.you) !== null && <span class={'secs' + (secsOf(view.you) <= 5 ? ' low' : '')}>{secsOf(view.you)}</span>}</div>}
+          <div class="pl-tx"><b>{tr('You', 'Tum')}</b><span class="note">{myNote ?? (ph ? null : `Level ${my.level}`)}</span>{ph && timerOf(view.you) !== null && <Bar f={timerOf(view.you)!} secs={secsOf(view.you)} />}</div>
           {pops.filter((p) => p.seat === view.you).map((p) => <div class={'gain mine' + (p.good === false ? ' bad' : '')} key={p.key}>{p.text}</div>)}
           {bubbles[view.you] && <div class="bubble mine" key={bubbles[view.you].key}>{bubbles[view.you].text}</div>}
         </div>
@@ -265,7 +281,7 @@ export function Table() {
         </aside>
       )}
 
-      {!board.solo && view.started && !view.over && !(b.tall && myTurn) && <div class="fabs">
+      {!ph && !board.solo && view.started && !view.over && !(b.tall && myTurn) && <div class="fabs">
         <button class="hbtn emote-fab" aria-label={tr('Say something', 'Kuch bolo')} onClick={() => setModal('emote')}><Icon name="chat" /></button>
       </div>}
 
@@ -276,9 +292,11 @@ export function Table() {
 
       {modal === 'more' && (
         <Modal title={info.name} onClose={() => setModal(null)}>
+          {ph && <div class="more-list tiles">{[...tools, snd].map((x) => <MenuBtn key={x.k} ic={x.ic} on={x.on} onClick={() => { setModal(null); x.go(); }}>{x.label}</MenuBtn>)}</div>}
           {!board.solo && people <= 1 && <div class="menu-sec"><h4>{tr('Speed of play', 'Khel ki raftaar')}</h4><SpeedPick /></div>}
+          {view.game !== 'ludo' && <div class="menu-sec"><h4>{tr('Cards', 'Patte')}</h4><CardsPick /></div>}
           <div class="menu-sec"><h4>{tr('Language', 'Bhasha')}</h4><LangPick /></div>
-          <div class="more-list">{[...tools, snd].map((x) => <MenuBtn key={x.k} ic={x.ic} on={x.on} onClick={() => { setModal(null); x.go(); }}>{x.label}</MenuBtn>)}</div>
+          {!ph && <div class="more-list">{[...tools, snd].map((x) => <MenuBtn key={x.k} ic={x.ic} on={x.on} onClick={() => { setModal(null); x.go(); }}>{x.label}</MenuBtn>)}</div>}
         </Modal>
       )}
       {modal === 'khaas' && <KhaasSheet t={view} onClose={() => setModal(null)} />}
@@ -290,7 +308,7 @@ export function Table() {
       {modal === 'emote' && <EmoteModal onClose={() => setModal(null)} />}
       {modal === 'leave' && (
         <Modal title={tr('Leave the table?', 'Table chhodni hai?')} onClose={() => setModal(null)}>
-          <p>{view.kind === 'public' ? tr('The computer plays your seat until the game ends. Your entry is not returned, and you still get what your seat wins.', 'Game khatam hone tak computer tumhari jagah khelega. Entry wapas nahi milegi, par tumhari seat jo jeetegi woh tumhe milega.') : view.game === 'solitaire' ? tr('Leaving ends this game.', 'Jaane se yeh game khatam ho jaayega.') : tr('The computer takes your seat.', 'Tumhari jagah computer baith jaayega.')}</p>
+          <p>{view.kind === 'public' && isLocal() ? (FREE_SEATS ? tr('This game ends here and wins no coins.', 'Yeh game yahin khatam ho jaayega aur coin nahi milenge.') : tr('This game ends here. The coins you paid to sit down are not returned.', 'Yeh game yahin khatam ho jaayega. Baithne ke coin wapas nahi milenge.')) : view.kind === 'public' ? tr('The computer plays your seat until the game ends. Your entry is not returned, and you still get what your seat wins.', 'Game khatam hone tak computer tumhari jagah khelega. Entry wapas nahi milegi, par tumhari seat jo jeetegi woh tumhe milega.') : view.game === 'solitaire' ? tr('Leaving ends this game.', 'Jaane se yeh game khatam ho jaayega.') : tr('The computer takes your seat.', 'Tumhari jagah computer baith jaayega.')}</p>
           <div class="row-btns"><Btn kind="glass" onClick={() => setModal(null)}>{tr('Stay', 'Ruko')}</Btn><Btn kind="red" onClick={() => void leave()}>{tr('Leave', 'Jao')}</Btn></div>
         </Modal>
       )}
@@ -298,12 +316,13 @@ export function Table() {
   );
 }
 
-/** the look of the cards: the player's own, or one colour for each suit where they asked for it */
-const faceOf = (g: TableView['game'], face: string): string => (g === 'rangoli' ? (on(g, 'signs') ? 'signs' : 'classic') : on(g, 'four') ? 'four' : String(ITEM[face]?.p.face ?? 'classic'));
+
+/** Where the camera looks on an upright phone: people a little higher, so the table and the buttons have more room. */
+function phoneLook(g: string): { sy: number; dist: number } { return g === 'ludo' ? { sy: -.06, dist: .93 } : g === 'solitaire' ? { sy: .02, dist: .85 } : { sy: .10, dist: .97 }; }
 
 /** A name plate hangs over its player's head, except under the board at the top, where it goes beside the face. */
-function plateSpot(g: string, r: number, n: number, b: { tall: boolean; low: boolean; H: number }): { lift?: number; minY: number; ax?: number; ay?: number; dx?: number } {
-  if (b.tall) return { lift: .06, minY: g === 'rummy' ? 220 : g === 'twentynine' ? 256 : 176 }; const side = b.low && n > 2 ? ((r === 1 && g !== 'twentynine') || (n === 5 && r === 2) ? -1 : 1) : n === 4 && r === 2 ? 1 : n === 5 && r === 2 ? -1 : n === 5 && r === 3 ? 1 : 0;
+function plateSpot(g: string, r: number, n: number, b: { tall: boolean; low: boolean; phone: boolean; H: number }): { lift?: number; minY: number; ax?: number; ay?: number; dx?: number } {
+  if (b.phone && b.tall) return { lift: .05, minY: g === 'twentynine' ? 150 : 100 }; if (b.phone) return { lift: .04, minY: 84 }; if (b.tall) return { lift: .06, minY: g === 'rummy' ? 220 : g === 'twentynine' ? 268 : 176 }; const side = b.low && n > 2 ? ((r === 1 && g !== 'twentynine') || (n === 5 && r === 2) ? -1 : 1) : n === 4 && r === 2 ? 1 : n === 5 && r === 2 ? -1 : n === 5 && r === 3 ? 1 : 0;
   return side ? { ax: side > 0 ? 0 : 1, ay: .1, dx: side * b.H * .085, minY: b.low ? 58 : 84 } : { lift: .06, minY: b.low ? 60 : 112 };
 }
 
@@ -314,6 +333,8 @@ export function RulesBody({ board }: { board: BoardDef }) {
   return <div class="rules-body">{board.rules().lines.map((l, i) => { const m = /^([^:.]{3,34}): (.*)$/s.exec(l); return <p key={i}>{m ? <><b>{m[1]}</b> {m[2]}</> : l}</p>; })}</div>;
 }
 
+/** The same countdown on a phone: a line that runs out under the name, and the number only for the last ten seconds. */
+function Bar({ f, secs }: { f: number; secs: number }) { return <><i class={'tbar' + (secs <= 5 ? ' low' : '')}><i style={{ transform: `scaleX(${f})` }} /></i>{secs <= 10 && <em class={'tsec' + (secs <= 5 ? ' low' : '')}>{secs}</em>}</>; }
 /** A turn's countdown: the ring empties and the number says how many seconds are left. */
 export function Ring({ f, secs }: { f: number; secs: number }) {
   return <span class={'ring' + (secs <= 5 ? ' low' : '')} aria-label={`${secs} seconds left`}><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="bg" /><circle cx="20" cy="20" r="17" class="fg" pathLength="100" style={{ strokeDashoffset: 100 - f * 100 }} /></svg><b>{secs}</b></span>;
@@ -371,6 +392,7 @@ function ResultPanel({ view, board, onClose }: { view: TableView; board: BoardDe
     const lt = localTable();
     if (lt) {
       if (lt.o.kind === 'solo' && lt.o.entry === 0 && !lt.o.onEnd) { startPractice(view.game, lt.o.opts); return; }
+      if (lt.o.kind === 'public') { const { game, tableId } = lt.o; if (await act('queue.join', { game, tableId }) === null) leaveLocal(), (screen.value = 'lobby'); return; }
       startLocal({ ...lt.o, rng: undefined, deal: undefined, daily: undefined, company: undefined });
       return;
     }
@@ -410,7 +432,7 @@ function ResultPanel({ view, board, onClose }: { view: TableView; board: BoardDe
             })}
           </div>
         )}
-        {(view.kind === 'public' || (solo && !local)) && (
+        {(view.kind === 'public' || (solo && (!local || coins > 0))) && (
           <div class="res-gains">
             <div><span>{profit >= 0 ? tr('Coins won', 'Coin jeete') : tr('Coins back', 'Coin wapas')}</span><b class="gold"><CountUp to={coins * (doubled ? 2 : 1) - (doubled ? view.entry : 0)} /></b></div>
             {!solo && <div><span>Rank</span><b class={res.rp[you] > 0 ? 'plus' : res.rp[you] < 0 ? 'minus' : ''}>{res.rp[you] > 0 ? '+' : ''}{res.rp[you]} RP</b></div>}
@@ -418,20 +440,21 @@ function ResultPanel({ view, board, onClose }: { view: TableView; board: BoardDe
           </div>
         )}
         {view.kind === 'tourney' && <p class="center">{tr('This table is done. The next stage starts when every table finishes.', 'Yeh table khatam. Sab table khatam hote hi agla stage shuru hoga.')}</p>}
-        {local && view.entry === 0 && !solo && <p class="muted center">{tr('Practice game: no coins or rank change.', 'Practice game: coin ya rank nahi badla.')}</p>}
-        <div class="row-btns">
-          {view.kind === 'public' && res.canDouble && profit > 0 && !doubled && (me.value?.adRewardsLeft ?? 0) > 0 && (
-            <Btn kind="green" onClick={async () => {
+        {local && view.kind === 'solo' && view.entry === 0 && !solo && <p class="muted center">{tr('Practice game: no coins or rank change.', 'Practice game: coin ya rank nahi badla.')}</p>}
+        <div class={'row-btns' + (PORTAL ? ' main-first' : '')}>
+          {VIDEOS && view.kind === 'public' && res.canDouble && profit > 0 && !doubled && (me.value?.adRewardsLeft ?? 0) > 0 && (
+            <Btn kind={PORTAL ? 'ghost' : 'green'} class={PORTAL ? 'film' : ''} onClick={async () => {
               const ok = await platform.rewardedAd();
+              if (!ok && PORTAL) return;
               if (!ok) { toast(tr('The ad did not finish, so nothing was added', 'Ad poora nahi chala, isliye kuch nahi juda'), 'bad'); return; }
               const r = await act<number>('table.double', { tableId: view.id });
               if (r) { setDoubled(true); sfx.coin(); }
-            }}><Icon name="play" size={18} /> {tr(`Watch ad for ${fmt(profit)} more`, `Ad dekho, ${fmt(profit)} aur pao`)}</Btn>
+            }}>{PORTAL ? <i class="film-ic" aria-hidden="true">🎬</i> : <Icon name="play" size={18} />} {PORTAL ? tr(`Watch a video: +${fmt(profit)} coins`, `Video dekho: +${fmt(profit)} coin`) : tr(`Watch ad for ${fmt(profit)} more`, `Ad dekho, ${fmt(profit)} aur pao`)}</Btn>
           )}
           {(view.kind === 'public' || solo || local) && <Btn onClick={() => void again()}>{tr('Play again', 'Phir khelo')}</Btn>}
           <Btn kind="glass" onClick={() => void toLobby()}>{tr('Lobby', 'Lobby')}</Btn>
         </div>
-        <div class="res-links">{local && localTable()?.canAgain && <button class="res-peek" onClick={() => { sfx.click(); onClose(); localTable()?.again(); }}>{view.game === 'ludo' ? tr('This race again', 'Yahi daud phir se') : tr('The same cards again', 'Wahi patte phir se')}</button>}{local && !solo && view.entry === 0 && <button class="res-peek" onClick={() => { sfx.click(); startPractice(view.game, localTable()!.o.opts, { company: localTable()!.seats }); }}>{tr('Same people again', 'Inhi logon ke saath phir')}</button>}<button class="res-peek" onClick={onClose}>{tr('See the table', 'Table dekho')}</button></div>
+        <div class="res-links">{local && localTable()?.canAgain && <button class="res-peek" onClick={() => { sfx.click(); onClose(); localTable()?.again(); }}>{view.game === 'ludo' ? tr('This race again', 'Yahi daud phir se') : tr('The same cards again', 'Wahi patte phir se')}</button>}{local && !solo && view.kind === 'solo' && view.entry === 0 && <button class="res-peek" onClick={() => { sfx.click(); startPractice(view.game, localTable()!.o.opts, { company: localTable()!.seats }); }}>{tr('Same people again', 'Inhi logon ke saath phir')}</button>}<button class="res-peek" onClick={onClose}>{tr('See the table', 'Table dekho')}</button></div>
       </div>
     </div>
   );

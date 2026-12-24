@@ -3,6 +3,7 @@ import type { Me, PublicConfig, QueueState, RewardInfo, TableView } from '../../
 import { GAMES } from '../../shared/src/games';
 import type { GameId } from '../../shared/src/games/types';
 import type { Speed } from '../../shared/src/pace';
+import { FIRST_GAME } from './portal';
 
 export type Screen = 'lobby' | 'game' | 'shop' | 'tourneys' | 'missions' | 'trophies' | 'leaders' | 'profile' | 'private' | 'rules' | 'settings';
 
@@ -16,7 +17,7 @@ export const rewards = signal<RewardInfo[]>([]);
 /** the game whose table choice sheet is open in the lobby */
 export const pickGame = signal<GameId | null>(null);
 /** the last game the player chose, for quick play */
-export const lastGame = signal<GameId>((() => { try { const g = localStorage.getItem('tm_last_game') as GameId; return g in GAMES ? g : 'callbreak'; } catch { return 'callbreak'; } })());
+export const lastGame = signal<GameId>((() => { try { const g = localStorage.getItem('tm_last_game') as GameId; return g in GAMES ? g : FIRST_GAME; } catch { return FIRST_GAME; } })());
 export function setLastGame(g: GameId) { lastGame.value = g; try { localStorage.setItem('tm_last_game', g); } catch { /* private mode */ } }
 
 /** Table updates arrive here; the game screen plays them one by one with animations. */
@@ -39,9 +40,9 @@ export let clockSkew = 0;
 export const setSkew = (s: number) => { clockSkew = s; };
 export const serverNow = () => Date.now() + clockSkew;
 
-export interface Settings { sound: boolean; music: boolean; oneTap: boolean; reduceMotion: boolean; quality: 'auto' | 'high' | 'mid' | 'low'; speed: Speed; learned: GameId[]; help: boolean }
+export interface Settings { sound: boolean; music: boolean; oneTap: boolean; reduceMotion: boolean; quality: 'auto' | 'high' | 'mid' | 'low'; speed: Speed; learned: GameId[]; help: boolean; cards: 'soft' | 'bright' | 'dark' }
 const saved = (() => { try { return JSON.parse(localStorage.getItem('tm_settings') || '{}'); } catch { return {}; } })();
-export const settings = signal<Settings>({ sound: true, music: true, quality: 'auto', oneTap: matchMedia('(pointer: fine)').matches, reduceMotion: false, speed: 'easy', learned: [], help: true, ...saved });
+export const settings = signal<Settings>({ sound: true, music: true, quality: 'auto', oneTap: matchMedia('(pointer: fine)').matches, reduceMotion: false, speed: 'easy', learned: [], help: true, cards: 'soft', ...saved });
 export function saveSettings(s: Partial<Settings>): void {
   settings.value = { ...settings.value, ...s };
   try { localStorage.setItem('tm_settings', JSON.stringify(settings.value)); } catch { /* private mode */ }

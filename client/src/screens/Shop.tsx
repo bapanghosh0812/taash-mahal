@@ -7,6 +7,7 @@ import { w } from '../words';
 import { Avatar, Btn, CardSvg, CoinIcon, Coins, Header, Modal, fmt, rarityStyle } from '../ui/bits';
 import { Art } from '../ui/icons';
 import { tablePic } from '../three/tablepic';
+import { ALONE } from '../portal';
 import { CATALOG, ITEM, type Item, type Kind } from '../../../shared/src/cosmetics';
 
 const TABS: { kind: Kind; label: () => string }[] = [
@@ -54,7 +55,7 @@ export function Shop() {
           {(['all', 'new', 'owned'] as const).map((f) => <button class={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f === 'all' ? tr('All', 'Sab') : f === 'new' ? tr('Not owned', 'Jo nahi hain') : tr('Owned', 'Mere paas')}</button>)}
         </div>
       </div>
-      <p class="shop-note small">{tr(`You own ${owned} of ${CATALOG.length} things. Items marked as a prize can only be won in tournaments.`, `${CATALOG.length} mein se ${owned} cheezein tumhari hain. Jin pe inaam likha hai woh sirf tournament jeet ke milti hain.`)}</p>
+      <p class="shop-note small">{ALONE ? tr(`You own ${owned} of ${CATALOG.length} things.`, `${CATALOG.length} mein se ${owned} cheezein tumhari hain.`) : tr(`You own ${owned} of ${CATALOG.length} things. Items marked as a prize can only be won in tournaments.`, `${CATALOG.length} mein se ${owned} cheezein tumhari hain. Jin pe inaam likha hai woh sirf tournament jeet ke milti hain.`)}</p>
       <div class="shop-grid">
         {items.map((it) => {
           const has = m.owned.includes(it.id);

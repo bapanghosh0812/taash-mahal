@@ -3,6 +3,8 @@ import { WebSocketServer } from 'ws';
 import { CONFIG } from './config';
 import { migrate, pool, q } from './db';
 import { handleConnection } from './conn';
+import { countTick, deviceOf, writeCounts } from './count';
+import { nightlyTick } from './report/nightly';
 import { handleAdmin } from './admin';
 import { ADMIN_HTML } from './admin-page';
 import { PRIVACY_HTML } from './privacy';
@@ -77,7 +79,7 @@ async function main(): Promise<void> {
     wss.handleUpgrade(req, socket, head, (ws) => {
       alive.add(ws);
       ws.on('pong', () => alive.add(ws));
-      handleConnection(ws, clientIp(req));
+      handleConnection(ws, clientIp(req), deviceOf(req.headers['user-agent']));
     });
   });
 
@@ -93,6 +95,8 @@ async function main(): Promise<void> {
 
   setInterval(() => void matchmakerTick().catch((e) => console.error('mm', e)), 500).unref();
   setInterval(() => void tourneyTick(), 5_000).unref();
+  setInterval(countTick, 30_000).unref();
+  setInterval(() => void nightlyTick().catch((e) => console.error('daily report', (e as Error).message)), 20_000).unref();
   void tourneyTick().then(() => resumeTourneys());
 
   server.listen(CONFIG.port, () => console.log(`${CONFIG.gameName} server on :${CONFIG.port}`));
@@ -101,6 +105,7 @@ async function main(): Promise<void> {
     console.log('shutting down');
     for (const s of allSessions()) s.send({ t: 'toast', text: 'Server is restarting, back in a moment', kind: 'info' });
     server.close();
+    await writeCounts().catch(() => {});
     // unfinished public matches are refunded on the next start
     await pool.end().catch(() => {});
     process.exit(0);
